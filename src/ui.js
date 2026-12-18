@@ -1,0 +1,24 @@
+import { M4, FTV, SESSION, cls } from "./labels.js";
+
+export const $ = id => document.getElementById(id);
+export const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+export const chip = (v, dict = FTV) => `<span class="chip ${cls(v)}">${esc(dict[v] || M4[v] || SESSION[v] || v || "—")}</span>`;
+
+// Dates : la base renvoie "2026-12-18" (date) ou un horodatage ISO.
+const local = s => { if (!s) return null; if (/^\d{4}-\d{2}-\d{2}$/.test(s)) { const [y, m, d] = s.split("-"); return new Date(+y, m - 1, +d); } return new Date(s); };
+export const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+export const fd = s => s ? local(s).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" }) : "";
+export const fdl = s => s ? local(s).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" }) : "";
+export const fdt = s => s ? local(s).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
+export const days = (a, b) => Math.round(((b ? local(b) : local(today())) - local(a)) / 864e5);
+export const norm = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+export function toast(t, bad) {
+  const e = $("toast"); e.textContent = t; e.style.background = bad ? "var(--brick)" : ""; e.classList.add("on");
+  clearTimeout(toast.h); toast.h = setTimeout(() => e.classList.remove("on"), bad ? 5000 : 2200);
+}
+// Exécute une écriture, affiche l'erreur en clair si la base refuse.
+export async function run(p, okMsg) {
+  try { const r = await p; if (r?.error) throw r.error; if (okMsg) toast(okMsg); return r?.data ?? true; }
+  catch (e) { console.error(e); toast("Refusé : " + (e.message || e), true); return null; }
+}

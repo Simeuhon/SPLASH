@@ -1,0 +1,97 @@
+import "./style.css";
+import { sb, configOk } from "./supabase.js";
+import { S, loadMe, loadAll, ecouter, role } from "./store.js";
+import { app } from "./app.js";
+import { $, esc, toast } from "./ui.js";
+import { ROLE } from "./labels.js";
+import { suivi } from "./views/suivi.js";
+import { envois } from "./views/envois.js";
+import { planning } from "./views/planning.js";
+import { depouillement } from "./views/depouillement.js";
+import { equipe } from "./views/equipe.js";
+import { fiche, fermerFiche, ficheOuverte } from "./views/fiche.js";
+
+const TABS = {
+  prod: [["suivi", "Suivi"], ["envois", "Envois FTV"], ["planning", "Planning"], ["depouillement", "Dépouillement"], ["equipe", "Équipe"]],
+  auteur: [["suivi", "Mes textes"], ["planning", "Tournages"]],
+  ftv: [["suivi", "À lire"], ["envois", "Historique des envois"]],
+};
+const VIEWS = { suivi, envois, planning, depouillement, equipe };
+let started = false, channel = null;
+
+function vue() {
+  const ok = TABS[role()].map(t => t[0]);
+  const v = location.hash.slice(1);
+  return ok.includes(v) ? v : "suivi";
+}
+
+function shell() {
+  const v = vue(), ini = (S.me.nom || "?").split(/\s+/).map(w => w[0]).join("").slice(0, 2).toUpperCase();
+  $("app").innerHTML = `<nav class="top"><div class="wrap">
+      <span class="brand">Splash</span>
+      <div class="tabs">${TABS[role()].map(([k, t]) => `<a href="#${k}"${k === v ? ' aria-current="page"' : ""}>${t}</a>`).join("")}</div>
+      <span class="me"><span class="live" title="Mises à jour en direct"></span><span class="av">${esc(ini)}</span>${esc(S.me.nom)} · ${ROLE[role()]}<button id="out">Déconnexion</button></span>
+    </div></nav><div class="wrap" id="view"></div>`;
+  $("out").onclick = async () => { await sb.auth.signOut(); location.hash = ""; location.reload(); };
+  render();
+}
+
+function render() {
+  if (!S.me?.actif) return;
+  const v = vue();
+  document.querySelectorAll(".tabs a").forEach(a => a.getAttribute("href") === "#" + v ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
+  VIEWS[v]($("view"));
+  const live = document.querySelector(".live");
+  if (live) live.classList.toggle("off", !document.body.dataset.live);
+  if (ficheOuverte()) fiche(ficheOuverte(), true);
+}
+
+app.rerender = render;
+app.refresh = async () => { await loadAll(); render(); };
+app.openFiche = id => fiche(id);
+
+function login(msg) {
+  $("app").innerHTML = `<div class="login"><form id="lf">
+    <h1>Splash</h1><p class="hint" style="font-size:15px">Suivi des pitchs, scripts et tournages. Entre ton email : tu reçois un lien de connexion, sans mot de passe.</p>
+    ${msg || ""}
+    <label class="lab" for="em">Email</label><input type="email" id="em" required autocomplete="email" placeholder="prenom@exemple.fr">
+    <button class="btn">Recevoir le lien</button></form></div>`;
+  $("lf").onsubmit = async ev => {
+    ev.preventDefault();
+    const email = $("em").value.trim(), b = ev.submitter; b.disabled = true;
+    const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname } });
+    b.disabled = false;
+    login(error ? `<div class="err">${esc(error.message)}</div>` : `<div class="ok">C'est parti : ouvre le lien reçu à <b>${esc(email)}</b>, depuis ce navigateur.</div>`);
+  };
+}
+
+function attente() {
+  $("app").innerHTML = `<div class="login"><form><h1>Presque…</h1>
+    <p>Ton compte <b>${esc(S.me.email)}</b> est créé. La prod doit maintenant l'activer et te donner ton profil (auteur·e, prod ou FTV).</p>
+    <p class="hint">Recharge cette page une fois prévenu·e.</p>
+    <button type="button" class="btn ghost" id="out">Se déconnecter</button></form></div>`;
+  $("out").onclick = async () => { await sb.auth.signOut(); location.reload(); };
+}
+
+let booting = null;
+const boot = () => (booting ??= demarrer().finally(() => { booting = null; }));
+async function demarrer() {
+  if (!configOk) {
+    $("app").innerHTML = `<div class="login"><div class="err">Configuration manquante : renseigner VITE_SUPABASE_URL et VITE_SUPABASE_PUBLISHABLE_KEY (fichier .env.local, ou variables d'environnement Netlify).</div></div>`;
+    return;
+  }
+  const me = await loadMe();
+  if (!me) { started = false; return login(); }
+  if (!me.actif || !me.role) return attente();
+  await loadAll();
+  shell();
+  if (!started) {
+    started = true;
+    addEventListener("hashchange", () => { fermerFiche(); render(); });
+    channel = ecouter(app.refresh);
+    addEventListener("focus", () => app.refresh());
+  }
+}
+
+sb?.auth.onAuthStateChange((ev) => { if (ev === "SIGNED_IN" && !started) boot(); if (ev === "SIGNED_OUT") { started = false; channel?.unsubscribe(); } });
+boot().catch(e => { console.error(e); toast("Erreur de chargement : " + e.message, true); });
