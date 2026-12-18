@@ -1,17 +1,20 @@
 // « Signaler un problème » : mail au destinataire SIGNALEMENT_A (variable Netlify),
 // avec titre, description, pièce jointe facultative, la personne, l'heure et la page.
 // Appel : POST /.netlify/functions/signaler  { titre, description, page, navigateur, fichier?: { nom, type, base64 } }
-import { appelant, json, envoyerMail, gabarit, esc, site } from "../lib/commun.mjs";
+import { appelant, json, envoyerMail, gabarit, esc, site, diagnostic, manquantes } from "../lib/commun.mjs";
 
 const ROLE = { admin: "Admin", prod: "Prod M4", auteur: "Auteur·e", ftv: "FTV" };
 const MAX = 4 * 1024 * 1024;  // 4 Mo : limite des fonctions Netlify (6 Mo en base64)
 
 export default async req => {
+  // GET : quelles variables Netlify la fonction voit (présentes ou non, sans leur valeur).
+  if (req.method === "GET") return json(200, { variables: diagnostic() });
   if (req.method !== "POST") return json(405, { error: "POST attendu" });
   const { moi, erreur } = await appelant(req);
   if (erreur) return erreur;
-  const dest = process.env.SIGNALEMENT_A;
-  if (!dest) return json(500, { error: "Configuration Netlify incomplète : SIGNALEMENT_A manquant" });
+  const m = manquantes(["SIGNALEMENT_A", "SMTP_USER", "SMTP_PASS"]);
+  if (m.length) return json(500, { error: "Configuration Netlify incomplète : " + m.join(", ") + " manquant(s). Vérifie leur nom, leur portée (Functions) et redéploie." });
+  const dest = process.env.SIGNALEMENT_A.trim();
 
   let b;
   try { b = await req.json(); } catch { return json(400, { error: "Requête invalide (fichier trop lourd ?)" }); }

@@ -1,4 +1,4 @@
-import { S, isAdmin, isProd, majProfil, lierCompte, creerAuteur, renommerAuteur, creerIntervenant,
+import { S, role as monRole, isAdmin, isProd, majProfil, lierCompte, creerAuteur, renommerAuteur, creerIntervenant,
   demanderInvitation, majInvitation, envoyerInvitation, prevenirAdmins, profilNom, auteurNom } from "../store.js";
 import { ROLE, INVIT } from "../labels.js";
 import { $, esc, fdt, toast } from "../ui.js";
@@ -11,7 +11,9 @@ const EN_COURS = ["demandee", "envoyee"];
 const peutEnvoyer = r => isAdmin() || (isProd() && ["auteur", "ftv"].includes(r));
 
 export function formInvitation() {
-  const roles = Object.entries(ROLE).filter(([k]) => isAdmin() || k !== "admin");
+  // admin et prod : auteur·e, FTV, prod ; auteur·e : auteur·e ; FTV : FTV.
+  const permis = isProd() ? ["auteur", "ftv", "prod"] : [monRole()];
+  const roles = Object.entries(ROLE).filter(([k]) => permis.includes(k));
   const libres = S.auteurs.filter(a => !a.profil_id);
   return `<form id="fInv">
       <label class="lab" for="ivE">Email</label><input type="email" id="ivE" required style="width:100%">

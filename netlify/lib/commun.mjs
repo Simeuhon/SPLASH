@@ -8,6 +8,11 @@
 import { createClient } from "@supabase/supabase-js";
 import nodemailer from "nodemailer";
 
+// Variables attendues ; le diagnostic dit seulement si elles sont présentes, jamais leur valeur.
+const VARIABLES = ["SUPABASE_SECRET_KEY", "SMTP_USER", "SMTP_PASS", "MAIL_FROM", "SIGNALEMENT_A"];
+export const diagnostic = () => Object.fromEntries(VARIABLES.map(v => [v, !!process.env[v]?.trim()]));
+export const manquantes = noms => noms.filter(v => !process.env[v]?.trim());
+
 export const json = (status, body) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 export const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
@@ -27,13 +32,14 @@ export async function appelant(req) {
 }
 
 export async function envoyerMail({ to, subject, html, text, replyTo, attachments }) {
-  const user = process.env.SMTP_USER, pass = process.env.SMTP_PASS;
-  if (!user || !pass) throw new Error("Configuration Netlify incomplète : SMTP_USER / SMTP_PASS manquants");
+  const user = process.env.SMTP_USER?.trim(), pass = process.env.SMTP_PASS?.replace(/\s+/g, "");
+  const m = manquantes(["SMTP_USER", "SMTP_PASS"]);
+  if (m.length) throw new Error("Configuration Netlify incomplète : " + m.join(", ") + " manquant(s) (variables Netlify, puis redéployer)");
   const t = nodemailer.createTransport({
     host: process.env.SMTP_HOST || "smtp.gmail.com", port: +(process.env.SMTP_PORT || 587), secure: +(process.env.SMTP_PORT || 587) === 465,
     auth: { user, pass },
   });
-  await t.sendMail({ from: process.env.MAIL_FROM || user, to, subject, html, text, replyTo, attachments });
+  await t.sendMail({ from: process.env.MAIL_FROM?.trim() || user, to, subject, html, text, replyTo, attachments });
 }
 
 // Gabarit de mail aux couleurs de Splash.

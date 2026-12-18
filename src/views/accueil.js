@@ -58,7 +58,7 @@ function stats() {
   const tuile = (h, v, sous = "") => `<section class="col tile"><span class="hint">${h}</span><b>${v}</b>${sous ? `<span class="hint">${sous}</span>` : ""}</section>`;
   return `<div class="tiles">
       ${tuile(isFtv() ? "Textes reçus" : "Fiches au total", L.length)}
-      ${tuile("Acceptés par FTV", cF.accepte || 0, Math.round((cF.accepte || 0) / n * 100) + " %")}
+      ${isFtv() ? "" : tuile("Acceptés par FTV", cF.accepte || 0, Math.round((cF.accepte || 0) / n * 100) + " %")}
       ${tuile("En lecture chez FTV", L.filter(enAttente).length)}
       ${isFtv() ? "" : tuile("Diffusés", L.filter(e => e.etape === "diffuse").length)}
       ${isProd() ? tuile("Délai moyen de réponse FTV", moy === null ? "—" : moy + " j", env.length ? `sur ${env.length} retours datés` : "") : ""}</div>
