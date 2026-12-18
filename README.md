@@ -70,7 +70,7 @@ Le stockage Supabase accepte les formats suivants : PDF, Word, LibreOffice, Fina
 3. *Authentication → URL Configuration* : **Site URL** = l'adresse Netlify du site ; l'ajouter aussi dans **Redirect URLs**.
 4. *Authentication → Sign In / Providers* : désactiver **Allow new users to sign up** (on n'entre que sur invitation).
 5. *Authentication → Emails → SMTP Settings* : brancher un serveur d'envoi (le service intégré n'écrit qu'aux membres de l'équipe Supabase).
-6. *Authentication → Emails → Templates* :
+6. *Authentication → Emails → Templates* (textes prêts dans `supabase/templates/`, objet indiqué en tête de chaque fichier) :
    - **Invite user** : le lien doit pointer vers `{{ .SiteURL }}/?token_hash={{ .TokenHash }}&type=invite`
    - **Reset password** : `{{ .SiteURL }}/?token_hash={{ .TokenHash }}&type=recovery`
 7. Premier admin, dans *SQL Editor*, une fois son compte créé :

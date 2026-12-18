@@ -1,0 +1,33 @@
+<!-- Supabase → Authentication → Emails → Templates → Reset password
+     Objet : Ton nouveau mot de passe Splash -->
+<!DOCTYPE html>
+<html lang="fr">
+<body style="margin:0;padding:0;background:#e7e4df;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#e7e4df;padding:32px 12px;">
+  <tr><td align="center">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:14px;font-family:Helvetica,Arial,sans-serif;color:#111111;">
+      <tr><td style="padding:32px 32px 0;">
+        <table role="presentation" cellpadding="0" cellspacing="0"><tr>
+          <td style="width:36px;height:36px;background:#c8371e;border-radius:8px;color:#ffffff;font-weight:700;font-size:20px;text-align:center;line-height:36px;">S</td>
+          <td style="padding-left:10px;font-size:22px;font-weight:700;">Splash</td>
+        </tr></table>
+      </td></tr>
+      <tr><td style="padding:24px 32px 0;font-size:16px;line-height:1.55;">
+        <h1 style="margin:0 0 16px;font-size:26px;line-height:1.2;">Un trou de mémoire ? Ça arrive aux meilleurs.</h1>
+        <p style="margin:0 0 14px;">Quelqu'un (toi, on l'espère) a demandé à changer le mot de passe du compte Splash <b>{{ .Email }}</b>.</p>
+        <p style="margin:0 0 24px;">Clique sur le bouton, choisis un nouveau mot de passe, et te voilà de retour sur Splash.</p>
+      </td></tr>
+      <tr><td align="center" style="padding:0 32px;">
+        <a href="{{ .SiteURL }}/?token_hash={{ .TokenHash }}&type=recovery"
+           style="display:inline-block;background:#c8371e;color:#ffffff;text-decoration:none;font-weight:700;font-size:16px;padding:14px 28px;border-radius:8px;">Choisir un nouveau mot de passe</a>
+      </td></tr>
+      <tr><td style="padding:24px 32px 32px;font-size:14px;line-height:1.5;color:#5d5853;">
+        <p style="margin:0 0 10px;">Ouvre le lien depuis le navigateur où tu utilises Splash. Il ne sert qu'une fois et expire au bout de 24 heures.</p>
+        <p style="margin:0 0 10px;">Tu n'as rien demandé ? Ignore ce mail : ton mot de passe actuel reste valable et personne ne peut le changer sans ce lien.</p>
+        <p style="margin:0;">Bonne journée,<br><b style="color:#111111;">L'équipe M4 Films</b></p>
+      </td></tr>
+    </table>
+  </td></tr>
+</table>
+</body>
+</html>
