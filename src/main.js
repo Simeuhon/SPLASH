@@ -3,7 +3,8 @@ import { sb, configOk } from "./supabase.js";
 import { S, loadMe, loadAll, ecouter, role } from "./store.js";
 import { app } from "./app.js";
 import { $, esc, toast } from "./ui.js";
-import { pageConnexion, pageLien, lienMail, erreurLien, expiree, deconnecter } from "./auth.js";
+import { pageConnexion, pageLien, lienMail, erreurLien, expiree, deconnecter, ecran } from "./auth.js";
+import { LOGO_LIGNE } from "./logo.js";
 import { ROLE } from "./labels.js";
 import { suivi } from "./views/suivi.js";
 import { envois } from "./views/envois.js";
@@ -30,7 +31,7 @@ function vue() {
 function shell() {
   const v = vue(), ini = (S.me.nom || "?").split(/\s+/).map(w => w[0]).join("").slice(0, 2).toUpperCase();
   $("app").innerHTML = `<nav class="top"><div class="wrap">
-      <span class="brand">Splash</span>
+      <a class="brand" href="#suivi" aria-label="Splash, accueil">${LOGO_LIGNE}</a>
       <div class="tabs">${TABS[role()].map(([k, t]) => `<a href="#${k}"${k === v ? ' aria-current="page"' : ""}>${t}${k === "equipe" ? `<span class="badge" id="bdg"></span>` : ""}</a>`).join("")}</div>
       <span class="me"><span class="live" title="Mises à jour en direct"></span><span class="av">${esc(ini)}</span>${esc(S.me.nom)} · ${ROLE[role()]}<button id="out">Déconnexion</button></span>
     </div></nav><div class="wrap" id="view"></div>`;
@@ -57,10 +58,10 @@ app.openFiche = id => fiche(id);
 const login = msg => pageConnexion(boot, msg);
 
 function attente() {
-  $("app").innerHTML = `<div class="login"><form><h1>Presque…</h1>
+  $("app").innerHTML = ecran(`<form><h1>Presque…</h1>
     <p>Ton compte <b>${esc(S.me.email)}</b> est créé. La prod doit maintenant l'activer et te donner ton profil (auteur·e, prod ou FTV).</p>
     <p class="hint">Recharge cette page une fois prévenu·e.</p>
-    <button type="button" class="btn ghost" id="out">Se déconnecter</button></form></div>`;
+    <button type="button" class="btn ghost" id="out">Se déconnecter</button></form>`);
   $("out").onclick = async () => { await deconnecter(); location.reload(); };
 }
 

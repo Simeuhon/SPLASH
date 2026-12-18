@@ -2,33 +2,33 @@
      Objet : Bienvenue sur Splash 🎬 -->
 <!DOCTYPE html>
 <html lang="fr">
-<body style="margin:0;padding:0;background:#e7e4df;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#e7e4df;padding:32px 12px;">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;800&display=swap" rel="stylesheet"></head>
+<body style="margin:0;padding:0;background:#eef8fb;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#eef8fb;padding:32px 12px;">
   <tr><td align="center">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:14px;font-family:Helvetica,Arial,sans-serif;color:#111111;">
-      <tr><td style="padding:32px 32px 0;">
-        <table role="presentation" cellpadding="0" cellspacing="0"><tr>
-          <td style="width:36px;height:36px;background:#c8371e;border-radius:8px;color:#ffffff;font-weight:700;font-size:20px;text-align:center;line-height:36px;">S</td>
-          <td style="padding-left:10px;font-size:22px;font-weight:700;">Splash</td>
-        </tr></table>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:20px;overflow:hidden;font-family:'Nunito',Helvetica,Arial,sans-serif;color:#35474E;">
+      <tr><td align="center" bgcolor="#5AE1FF" style="background:#5AE1FF;padding:20px 0 12px;">
+        <img src="{{ .SiteURL }}/logo-mail.png" width="132" height="132" alt="splash"
+             style="display:block;width:132px;height:132px;border:0;font-family:'Nunito',Helvetica,Arial,sans-serif;font-size:30px;font-weight:800;color:#35474E;">
       </td></tr>
-      <tr><td style="padding:24px 32px 0;font-size:16px;line-height:1.55;">
-        <h1 style="margin:0 0 16px;font-size:26px;line-height:1.2;">{{ if .Data.nom }}Bonjour {{ .Data.nom }} !{{ else }}Bonjour !{{ end }}</h1>
+      <tr><td style="padding:32px 36px 0;font-size:16px;line-height:1.6;">
+        <h1 style="margin:0 0 16px;font-size:26px;line-height:1.2;font-weight:800;color:#35474E;">{{ if .Data.nom }}Bonjour {{ .Data.nom }} !{{ else }}Bonjour !{{ end }}</h1>
         <p style="margin:0 0 14px;">Tu es invité·e à rejoindre <b>Splash</b>, l'espace où M4 Films suit les pitchs, les scripts et les tournages de la série.</p>
         <p style="margin:0 0 14px;">Pitchs en cours, retours de France TV, versions des textes, dates de tournage : tout y est rassemblé, à jour en direct, et chacun y voit ce qui le concerne.</p>
         <p style="margin:0 0 24px;">Il te reste une étape : indiquer ton nom et choisir ton mot de passe. Ça prend une minute.</p>
       </td></tr>
-      <tr><td align="center" style="padding:0 32px;">
+      <tr><td align="center" style="padding:4px 36px 0;">
         <a href="{{ .SiteURL }}/?token_hash={{ .TokenHash }}&type=invite"
-           style="display:inline-block;background:#c8371e;color:#ffffff;text-decoration:none;font-weight:700;font-size:16px;padding:14px 28px;border-radius:8px;">Créer mon compte</a>
+           style="display:inline-block;background:#35474E;color:#ffffff;text-decoration:none;font-weight:800;font-size:16px;padding:15px 32px;border-radius:999px;">Créer mon compte</a>
       </td></tr>
-      <tr><td style="padding:24px 32px 32px;font-size:14px;line-height:1.5;color:#5d5853;">
-        <p style="margin:0 0 10px;">Ensuite, tu te connectes avec <b style="color:#111111;">{{ .Email }}</b> et ton mot de passe ; le site te garde connecté·e 10 jours.</p>
+      <tr><td style="padding:28px 36px 32px;font-size:14px;line-height:1.55;color:#5b6f77;">
+        <p style="margin:0 0 10px;">Ensuite, tu te connectes avec <b style="color:#35474E;">{{ .Email }}</b> et ton mot de passe ; le site te garde connecté·e 10 jours.</p>
         <p style="margin:0 0 10px;">Ce lien ne sert qu'une fois et expire au bout de 24 heures. S'il ne marche plus, réponds simplement à ce mail : on t'en renvoie un.</p>
-        <p style="margin:0;">À très vite sur le plateau,<br><b style="color:#111111;">L'équipe M4 Films</b></p>
+        <p style="margin:0;">À très vite sur le plateau,<br><b style="color:#35474E;">L'équipe M4 Films</b></p>
       </td></tr>
     </table>
-    <p style="max-width:520px;margin:16px auto 0;font-family:Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#5d5853;">Tu reçois ce mail parce que quelqu'un de l'équipe t'a invité·e sur Splash. Si tu ne t'y attendais pas, tu peux l'ignorer : aucun compte ne sera activé sans toi.</p>
+    <p style="max-width:520px;margin:16px auto 0;font-family:'Nunito',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#5b6f77;">Tu reçois ce mail parce que quelqu'un de l'équipe t'a invité·e sur Splash. Si tu ne t'y attendais pas, tu peux l'ignorer : aucun compte ne sera activé sans toi.</p>
   </td></tr>
 </table>
 </body>

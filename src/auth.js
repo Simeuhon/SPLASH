@@ -1,5 +1,6 @@
 import { sb } from "./supabase.js";
 import { $, esc } from "./ui.js";
+import { LOGO_PILE } from "./logo.js";
 
 // ---------- Session de 10 jours ----------
 // Chaque saisie du mot de passe est datée dans ce navigateur ; au-delà de
@@ -31,17 +32,19 @@ export function erreurLien() {
 }
 const nettoyer = () => history.replaceState(null, "", location.pathname);
 const box = (cls, t) => `<div class="${cls}">${t}</div>`;
+// Écran de connexion : fond bleu, logo au-dessus du formulaire.
+export const ecran = form => `<div class="login"><div class="lg">${LOGO_PILE}</div>${form}</div>`;
 
 // ---------- Connexion ----------
 export function pageConnexion(onOk, msg = "") {
-  $("app").innerHTML = `<div class="login"><form id="lf">
-    <h1>Splash</h1><p class="hint" style="font-size:15px">Suivi des pitchs, scripts et tournages.</p>
+  $("app").innerHTML = ecran(`<form id="lf">
+    <h1>Connexion</h1><p class="hint" style="font-size:15px">Suivi des pitchs, scripts et tournages.</p>
     ${msg}
     <label class="lab" for="em">Email</label><input type="email" id="em" required autocomplete="username" placeholder="prenom@exemple.fr">
     <label class="lab" for="pw">Mot de passe</label><input type="password" id="pw" required autocomplete="current-password">
     <button class="btn">Se connecter</button>
     <button type="button" class="btn ghost" id="oubli">Mot de passe oublié</button>
-    <p class="hint">L'accès se fait sur invitation : demande-la à la prod.</p></form></div>`;
+    <p class="hint">L'accès se fait sur invitation : demande-la à la prod.</p></form>`);
   $("oubli").onclick = () => pageOubli(onOk, $("em").value.trim());
   $("lf").onsubmit = async ev => {
     ev.preventDefault();
@@ -54,11 +57,11 @@ export function pageConnexion(onOk, msg = "") {
 }
 
 function pageOubli(onOk, email = "") {
-  $("app").innerHTML = `<div class="login"><form id="lf">
+  $("app").innerHTML = ecran(`<form id="lf">
     <h1>Mot de passe oublié</h1><p class="hint" style="font-size:15px">Tu reçois un lien pour choisir un nouveau mot de passe.</p>
     <label class="lab" for="em">Email</label><input type="email" id="em" required autocomplete="username" value="${esc(email)}">
     <button class="btn">Recevoir le lien</button>
-    <button type="button" class="btn ghost" id="ret">Retour</button></form></div>`;
+    <button type="button" class="btn ghost" id="ret">Retour</button></form>`);
   $("ret").onclick = () => pageConnexion(onOk);
   $("lf").onsubmit = async ev => {
     ev.preventDefault();
@@ -74,15 +77,15 @@ export function pageLien({ token_hash, type }, onOk) {
   const invit = type === "invite";
   const msg = html => { $("msg").innerHTML = html; };
   const rendu = () => {
-    $("app").innerHTML = `<div class="login"><form id="lf">
-      <h1>${invit ? "Bienvenue sur Splash" : "Nouveau mot de passe"}</h1>
+    $("app").innerHTML = ecran(`<form id="lf">
+      <h1>${invit ? "Bienvenue !" : "Nouveau mot de passe"}</h1>
       <p class="hint" style="font-size:15px">${invit ? "Indique ton nom et choisis ton mot de passe : tu arrives ensuite directement sur le site." : "Choisis ton nouveau mot de passe."}</p>
       <div id="msg"></div>
       ${invit ? `<div class="row"><div style="flex:1 1 140px"><label class="lab" for="pr">Prénom</label><input type="text" id="pr" required autocomplete="given-name"></div>
         <div style="flex:1 1 140px"><label class="lab" for="no">Nom</label><input type="text" id="no" required autocomplete="family-name"></div></div>` : ""}
       <label class="lab" for="pw">Mot de passe <span class="hint">(8 caractères minimum)</span></label><input type="password" id="pw" required minlength="8" autocomplete="new-password">
       <label class="lab" for="pw2">Confirmer le mot de passe</label><input type="password" id="pw2" required minlength="8" autocomplete="new-password">
-      <button class="btn">${invit ? "Entrer sur Splash" : "Enregistrer"}</button></form></div>`;
+      <button class="btn">${invit ? "Entrer sur Splash" : "Enregistrer"}</button></form>`);
     $("lf").onsubmit = valider;
   };
   const valider = async ev => {
