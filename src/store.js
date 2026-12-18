@@ -124,7 +124,7 @@ export const supprSequence = id => run(sb.from("sequences").delete().eq("id", id
 export const creerElement = row => run(sb.from("elements").insert(row));
 export const supprElement = id => run(sb.from("elements").delete().eq("id", id));
 
-export const majProfil = (id, patch) => run(sb.from("profils").update(patch).eq("id", id), "Profil mis à jour");
+export const majProfil = (id, patch, msg = "Profil mis à jour") => run(sb.from("profils").update(patch).eq("id", id), msg);
 export const lierCompte = (auteur_id, profil_id) => run(sb.from("auteurs").update({ profil_id }).eq("id", auteur_id), profil_id ? "Compte lié" : "Compte délié");
 export const creerAuteur = nom => run(sb.from("auteurs").insert({ nom }), "Profil d'auteur·e créé");
 export const renommerAuteur = (id, nom) => run(sb.from("auteurs").update({ nom }).eq("id", id), "Enregistré");
@@ -148,6 +148,7 @@ async function fonction(nom, corps, okMsg) {
 }
 export const envoyerInvitation = id => fonction("inviter", { id }, "Invitation envoyée");
 export const prevenirAdmins = id => fonction("demande", { id }, "Demande transmise aux admins");
+export const supprimerCompte = id => fonction("supprimer", { id }, "Compte supprimé");
 export const signaler = corps => fonction("signaler", corps, "Merci, le signalement est parti");
 
 // ---------- Temps réel : on recharge quand quelqu'un d'autre écrit ----------

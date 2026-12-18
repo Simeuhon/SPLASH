@@ -216,3 +216,7 @@ nav.top .btn.ghost:hover{background:rgb(255 255 255/.6)}
 .auts{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;margin-top:12px}
 .coches{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:0 12px;max-height:220px;overflow-y:auto;border:1px solid var(--rule);border-radius:10px;padding:4px 10px}
 .coches .case{min-height:36px;font-size:15px}
+.desact{background:var(--panel);border-radius:14px;padding:4px 14px;margin-bottom:24px}
+.desact summary{cursor:pointer;font-weight:800;font-size:17px;padding:12px 0;color:var(--head)}
+.desact summary b{display:inline-block;min-width:1.6em;margin-left:6px;padding:0 6px;border-radius:99px;background:var(--soft);color:var(--mute);font-size:14px;text-align:center}
+.desact .tbl{margin-bottom:12px}

@@ -4,7 +4,7 @@ Un site web pour remplacer le Sheet « [M4] SPLASH – Référentiel pitchs & sc
 Quatre profils : **Admin**, **Prod** (M4), **Auteur·e**, **FTV**. Chaque profil a ses propres droits. L'admin a tous les droits de la prod et gère en plus les comptes et les invitations.
 
 - `src/` : le site (Vite, JavaScript sans framework, `@supabase/supabase-js`).
-- `supabase/migrations/` : la base de données, les droits par profil et le stockage des scripts (trois fichiers, à exécuter dans l'ordre).
+- `supabase/migrations/` : la base de données, les droits par profil et le stockage des scripts (un fichier par déploiement, nommé `AAAAMMJJHHMMSS_deploiement_nX.sql`, à exécuter dans l'ordre).
 - `netlify/functions/inviter.mjs` : l'envoi des invitations, seul endroit qui utilise la clé secrète Supabase.
 - `seed.sql` (hors dépôt, il contient les données du Sheet) : l'import des 137 lignes, à exécuter une seule fois.
 

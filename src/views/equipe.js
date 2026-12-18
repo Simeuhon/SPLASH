@@ -1,10 +1,11 @@
 import { S, role as monRole, isAdmin, isProd, majProfil, lierCompte, creerAuteur, renommerAuteur, creerIntervenant,
-  demanderInvitation, majInvitation, envoyerInvitation, prevenirAdmins, profilNom, auteurNom } from "../store.js";
+  demanderInvitation, majInvitation, envoyerInvitation, prevenirAdmins, supprimerCompte, profilNom, auteurNom } from "../store.js";
 import { ROLE, INVIT } from "../labels.js";
 import { $, esc, fdt, toast } from "../ui.js";
 import { app } from "../app.js";
 
 const EN_COURS = ["demandee", "envoyee"];
+let desactOuvert = false;  // section « Désactivés » repliée par défaut
 
 // Admin : envoie toutes les invitations. Prod : envoie celles des auteur·es et de FTV.
 // Le reste devient une demande, et les admins reçoivent un mail.
@@ -64,6 +65,10 @@ export function equipe(el) {
 
   const att = S.profils.filter(p => !p.actif), act = S.profils.filter(p => p.actif);
   const aut = p => S.auteurs.find(a => a.profil_id === p.id);
+  const gereAcces = p => isAdmin() || ["auteur", "ftv"].includes(p.role || "auteur");
+  const ligneDesact = p => `<tr><td><b>${esc(p.nom)}</b><br><span class="hint">${esc(p.email || "")}</span></td><td>${esc(ROLE[p.role] || p.role || "—")}</td><td>${esc(aut(p)?.nom || "—")}</td>
+    <td><div class="row" style="gap:6px">${p.protege ? `<span class="hint">Protégé</span>` : gereAcces(p) ? `<button class="btn mini" data-actif="${p.id}" data-v="1">Réactiver</button>` : `<span class="hint">Réactivation par un admin</span>`}
+      ${isAdmin() && !p.protege ? `<button class="btn red mini" data-suppr="${p.id}">Supprimer</button>` : ""}</div></td></tr>`;
   const ligne = p => `<tr><td><input type="text" value="${esc(p.nom)}" data-nom="${p.id}" aria-label="Nom"><br><span class="hint">${esc(p.email || "")}</span></td>
     <td>${isAdmin() && !p.protege ? `<select data-role="${p.id}" aria-label="Profil">${Object.entries(ROLE).map(([k, t]) => `<option value="${k}"${k === p.role ? " selected" : ""}>${t}</option>`).join("")}</select>` : esc(ROLE[p.role] || p.role) + (p.protege ? ` <span class="hint" title="Profil et accès verrouillés">🔒</span>` : "")}</td>
     <td>${isAdmin() ? `<select data-lier="${p.id}" aria-label="Profil d'auteur·e" style="max-width:14em"><option value="">Aucun</option>${S.auteurs.filter(a => !a.profil_id || a.profil_id === p.id).map(a => `<option value="${a.id}"${a.profil_id === p.id ? " selected" : ""}>${esc(a.nom)}</option>`).join("")}</select>`
@@ -76,9 +81,12 @@ export function equipe(el) {
         <p class="hint">La personne reçoit un mail, choisit son nom et son mot de passe, et arrive avec ce profil.${isAdmin() ? "" : " Pour un compte prod, la demande part aux admins par mail."}</p>
         ${formInvitation()}</section>
       ${listeInvitations()}</div>
-    ${att.length ? `<h2 style="color:var(--brick)">Comptes inactifs (${att.length})</h2>` : ""}
-    <div class="tbl eq" style="margin-bottom:24px"><table class="stack"><thead><tr><th>Personne</th><th>Profil</th><th>Profil d'auteur·e</th><th>Accès</th></tr></thead>
-      <tbody>${[...att, ...act].map(ligne).join("")}</tbody></table></div>
+    <div class="tbl eq" style="margin-bottom:16px"><table class="stack"><thead><tr><th>Personne</th><th>Profil</th><th>Profil d'auteur·e</th><th>Accès</th></tr></thead>
+      <tbody>${act.map(ligne).join("")}</tbody></table></div>
+    ${att.length ? `<details class="desact" id="desact"${desactOuvert ? " open" : ""}><summary>Désactivés <b>${att.length}</b></summary>
+      <p class="hint">Ces comptes ne peuvent plus se connecter.${isAdmin() ? " « Supprimer » efface le compte de la base ; ses notes et envois restent, sans son nom." : ""}</p>
+      <div class="tbl eq"><table class="stack"><thead><tr><th>Personne</th><th>Profil</th><th>Profil d'auteur·e</th><th>Actions</th></tr></thead>
+      <tbody>${att.map(ligneDesact).join("")}</tbody></table></div></details>` : ""}
     <p class="hint">Un compte lié à un <b>profil d'auteur·e</b> retrouve ses textes dans « Mes scripts » et peut les modifier.${isAdmin() ? "" : " Seul un admin fait ce lien."}</p>
     <div class="grid2" style="margin:24px 0 48px">
       <section class="col"><h3>Auteur·es<b>${S.auteurs.length}</b></h3>
@@ -109,13 +117,27 @@ export function equipe(el) {
     done(await creerIntervenant({ nom: el.querySelector("#iN").value.trim(), fonction: el.querySelector("#iF").value, contact: el.querySelector("#iC").value.trim() || null }));
   };
   brancherForm(el, done);
+  const det = el.querySelector("#desact"); if (det) det.ontoggle = () => { desactOuvert = det.open; };
   el.onclick = async ev => {
     const t = ev.target.closest("button");
     if (!t) return;
     if (t.dataset.env) { t.disabled = true; await envoyerInvitation(+t.dataset.env); return done(true); }
     if (t.dataset.fin) return done(await majInvitation(+t.dataset.fin, { statut: t.dataset.v, traite_par: S.me.id }, INVIT[t.dataset.v]));
-    if (t.dataset.actif) return done(await majProfil(t.dataset.actif, { actif: !!t.dataset.v }));
+    if (t.dataset.actif) return done(await majProfil(t.dataset.actif, { actif: !!t.dataset.v }, t.dataset.v ? "Compte réactivé" : "Compte désactivé"));
+    if (t.dataset.suppr) return confirmerSuppression(S.profils.find(p => p.id === t.dataset.suppr), done);
   };
+}
+
+function confirmerSuppression(p, done) {
+  if (!p) return;
+  const d = $("dlg");
+  d.innerHTML = `<form id="cf"><h2>Supprimer ce compte ?</h2>
+    <p><b>${esc(p.nom)}</b> · ${esc(p.email || "")}</p>
+    <p class="hint">C'est définitif : le compte est effacé de la base et la personne ne pourra plus se connecter. Ses notes, envois et l'historique restent, sans son nom. Pour revenir, il faudra une nouvelle invitation.</p>
+    <div class="row" style="justify-content:flex-end;margin-top:16px"><button type="button" class="btn ghost" id="cC">Annuler</button><button class="btn red" id="cO">Supprimer définitivement</button></div></form>`;
+  d.showModal();
+  $("cC").onclick = () => d.close();
+  $("cf").onsubmit = async ev => { ev.preventDefault(); $("cO").disabled = true; const r = await supprimerCompte(p.id); d.close(); done(r); };
 }
 
 // Fenêtre « Demander une invitation » pour les auteur·es et FTV (barre du haut).
