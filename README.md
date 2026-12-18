@@ -86,7 +86,7 @@ Ces droits sont appliqués **dans la base** par des règles de sécurité par li
 ### 3. Comptes
 - **Inviter** : onglet **Équipe** → email, profil, signature d'auteur·e → **Envoyer l'invitation**. Tout le monde peut *demander* une invitation (onglet Équipe ou Inviter) ; seuls les admins l'envoient, la refusent ou l'annulent.
 - **La personne invitée** reçoit un mail, indique son prénom, son nom et choisit son mot de passe : elle arrive directement sur le site, avec son profil.
-- **Connexion** : email + mot de passe, valable 10 jours dans le même navigateur. Ensuite le site redemande le mot de passe. Lien « Mot de passe oublié » sur la page de connexion.
+- **Connexion** : email + mot de passe. Case « Rester connecté·e » cochée : 10 jours sur cet appareil, puis le mot de passe est redemandé. Non cochée : la session s’arrête à la fermeture de Splash (dernier onglet ou navigateur fermé). Lien « Mot de passe oublié » sur la page de connexion.
 
 ### En local
 ```bash

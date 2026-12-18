@@ -2,13 +2,40 @@ import { sb } from "./supabase.js";
 import { $, esc } from "./ui.js";
 import { LOGO_PILE } from "./logo.js";
 
-// ---------- Session de 10 jours ----------
-// Chaque saisie du mot de passe est datée dans ce navigateur ; au-delà de
-// 10 jours, le site déconnecte et redemande le mot de passe.
-const CLE = "splash_connexion_le", DUREE = 10 * 864e5;
-export const marquer = () => localStorage.setItem(CLE, String(Date.now()));
+// ---------- Durée de la session ----------
+// « Rester connecté·e » coché : 10 jours sur cet appareil, puis le mot de passe
+// est redemandé. Non coché : la session s'arrête quand plus aucun onglet
+// Splash n'est ouvert (les onglets ouverts se la partagent).
+const CLE = "splash_connexion_le", MEMO = "splash_memoriser", ONGLET = "splash_onglet", DUREE = 10 * 864e5;
+export const memorise = () => localStorage.getItem(MEMO) === "1";
+export function marquer(memo) {
+  localStorage.setItem(CLE, String(Date.now()));
+  localStorage.setItem(MEMO, memo ? "1" : "0");
+  sessionStorage.setItem(ONGLET, "1");
+}
 export const expiree = () => Date.now() - (+localStorage.getItem(CLE) || 0) > DUREE;
-export async function deconnecter() { localStorage.removeItem(CLE); await sb.auth.signOut(); }
+export async function deconnecter() { localStorage.removeItem(CLE); sessionStorage.removeItem(ONGLET); await sb.auth.signOut({ scope: "local" }); }
+
+// Un autre onglet Splash de cette session est-il ouvert ?
+const canal = "BroadcastChannel" in window ? new BroadcastChannel("splash-session") : null;
+if (canal) canal.addEventListener("message", ev => { if (ev.data === "qui" && sessionStorage.getItem(ONGLET)) canal.postMessage("moi"); });
+function ongletOuvert() {
+  if (sessionStorage.getItem(ONGLET)) return Promise.resolve(true);
+  if (!canal) return Promise.resolve(false);
+  return new Promise(ok => {
+    const fin = v => { clearTimeout(t); canal.removeEventListener("message", f); if (v) sessionStorage.setItem(ONGLET, "1"); ok(v); };
+    const f = ev => { if (ev.data === "moi") fin(true); };
+    const t = setTimeout(() => fin(false), 300);
+    canal.addEventListener("message", f); canal.postMessage("qui");
+  });
+}
+// null : la session continue ; sinon le message à afficher (vide = rien à dire).
+export async function sessionTerminee() {
+  if (expiree()) return "Session terminée après 10 jours : entre à nouveau ton mot de passe.";
+  if (localStorage.getItem(MEMO) === "0" && !(await ongletOuvert())) return "";
+  return null;
+}
+const caseMemo = () => `<label class="case"><input type="checkbox" id="mem"${memorise() ? " checked" : ""}> Rester connecté·e 10 jours sur cet appareil</label>`;
 
 // ---------- Liens reçus par mail ----------
 // Invitation : ?token_hash=…&type=invite ; mot de passe oublié : &type=recovery.
@@ -42,6 +69,7 @@ export function pageConnexion(onOk, msg = "") {
     ${msg}
     <label class="lab" for="em">Email</label><input type="email" id="em" required autocomplete="username" placeholder="prenom@exemple.fr">
     <label class="lab" for="pw">Mot de passe</label><input type="password" id="pw" required autocomplete="current-password">
+    ${caseMemo()}
     <button class="btn">Se connecter</button>
     <button type="button" class="btn ghost" id="oubli">Mot de passe oublié</button>
     <p class="hint">L'accès se fait sur invitation : demande-la à la prod.</p></form>`);
@@ -52,7 +80,7 @@ export function pageConnexion(onOk, msg = "") {
     const { error } = await sb.auth.signInWithPassword({ email: $("em").value.trim(), password: $("pw").value });
     b.disabled = false;
     if (error) return pageConnexion(onOk, box("err", error.code === "invalid_credentials" ? "Email ou mot de passe incorrect." : esc(error.message)));
-    marquer(); onOk();
+    marquer($("mem").checked); onOk();
   };
 }
 
@@ -85,6 +113,7 @@ export function pageLien({ token_hash, type }, onOk) {
         <div style="flex:1 1 140px"><label class="lab" for="no">Nom</label><input type="text" id="no" required autocomplete="family-name"></div></div>` : ""}
       <label class="lab" for="pw">Mot de passe <span class="hint">(8 caractères minimum)</span></label><input type="password" id="pw" required minlength="8" autocomplete="new-password">
       <label class="lab" for="pw2">Confirmer le mot de passe</label><input type="password" id="pw2" required minlength="8" autocomplete="new-password">
+      ${caseMemo()}
       <button class="btn">${invit ? "Entrer sur Splash" : "Enregistrer"}</button></form>`);
     $("lf").onsubmit = valider;
   };
@@ -104,7 +133,7 @@ export function pageLien({ token_hash, type }, onOk) {
           : "Ce lien a expiré ou a déjà servi. Redemande un lien avec « Mot de passe oublié »."));
       }
     }
-    marquer();
+    marquer($("mem").checked);
     const { error } = await sb.auth.updateUser({ password: pw });
     if (error) { b.disabled = false; return msg(box("err", esc(error.message))); }
     if (invit) await sb.rpc("finaliser_inscription", { p_nom: nom });

@@ -3,7 +3,7 @@ import { sb, configOk } from "./supabase.js";
 import { S, loadMe, loadAll, ecouter, role } from "./store.js";
 import { app } from "./app.js";
 import { $, esc, toast } from "./ui.js";
-import { pageConnexion, pageLien, lienMail, erreurLien, expiree, deconnecter, ecran } from "./auth.js";
+import { pageConnexion, pageLien, lienMail, erreurLien, expiree, sessionTerminee, deconnecter, ecran } from "./auth.js";
 import { LOGO_LIGNE } from "./logo.js";
 import { ROLE } from "./labels.js";
 import { suivi } from "./views/suivi.js";
@@ -77,10 +77,8 @@ async function demarrer() {
   const msgLien = erreurLien();
   if (msgLien) return login(`<div class="err">${esc(msgLien)}</div>`);
   const { data: { session } } = await sb.auth.getSession();
-  if (session && expiree()) {
-    await deconnecter(); started = false;
-    return login(`<div class="ok">Session terminée après 10 jours : entre à nouveau ton mot de passe.</div>`);
-  }
+  const fin = session ? await sessionTerminee() : null;
+  if (fin !== null) { await deconnecter(); started = false; return login(fin ? `<div class="ok">${esc(fin)}</div>` : ""); }
   const me = await loadMe();
   if (!me) { started = false; return login(); }
   if (!me.actif || !me.role) return attente();
