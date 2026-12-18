@@ -1,9 +1,9 @@
 import {
   S, ep, isProd, isAuteur, isFtv, auteurNom, profilNom, estMien, envoisDe, enAttente, dernierEnvoi, versionsDe, notesDe,
-  tournageDe, session, interv, flags, prochaineVersion, sequencesDe, majEpisode, deposer, ouvrirVersion, envoyer, decider, ajouterNote,
-  historique, programmer,
+  session, interv, flags, prochaineVersion, majEpisode, deposer, ouvrirVersion, envoyer, decider, ajouterNote,
+  historique, programmer, realDe, deadlineEnCours,
 } from "../store.js";
-import { M4, FTV, ETAPE, VIS, FTV_DECISIONS } from "../labels.js";
+import { M4, FTV, ETAPE, ETAPES, VIS, FTV_DECISIONS } from "../labels.js";
 import { $, esc, chip, fd, fdl, fdt, days, boutonsDoc, toast } from "../ui.js";
 import { app } from "../app.js";
 
@@ -29,25 +29,30 @@ export async function fiche(id, keepScroll) {
   const V = versionsDe(id), E = envoisDe(id), N = notesDe(id), T = S.tournages.find(t => t.episode_id === id), last = dernierEnvoi(id);
   const typeDepot = e.etape === "idee" || (e.etape === "pitch" && e.statut_ftv !== "accepte") ? "pitch" : "script";
   const nV = prochaineVersion(e, typeDepot);
-  const reals = S.intervenants.filter(i => i.fonction === "realisation");
+  const reals = S.intervenants.filter(i => i.fonction === "realisation"), monteurs = S.intervenants.filter(i => i.fonction === "montage");
 
   dr.innerHTML = `<div class="top"><span>${esc(e.code)} · ${ETAPE[e.etape]} · ${esc(S.rounds.find(r => r.id === e.round_id)?.nom || "")}</span><button class="x" id="dx" aria-label="Fermer">×</button></div>
   ${isProd() ? `<input type="text" id="fT" value="${esc(e.titre)}" aria-label="Titre" style="width:100%;font-size:22px;font-weight:700;margin:6px 0">` : `<h2>${esc(e.titre)}</h2>`}
   <div class="meta">${esc(auteurNom(e.auteur_id))}${e.qui_retravaille && e.qui_retravaille !== e.auteur_id ? " · retravaillé par " + esc(auteurNom(e.qui_retravaille)) : ""}</div>
-  ${peutLiens ? `<textarea id="fL" rows="2" style="width:100%" aria-label="Logline" placeholder="Logline">${esc(e.logline || "")}</textarea>` : e.logline ? `<p style="margin:0">${esc(e.logline)}</p>` : ""}
+  <span class="lab">Résumé</span>
+  ${peutLiens ? `<textarea id="fL" rows="6" class="resume" aria-label="Résumé" placeholder="Résumé du script">${esc(e.logline || "")}</textarea>` : `<p class="resume-lu">${e.logline ? esc(e.logline) : `<span class="hint">Pas de résumé.</span>`}</p>`}
   ${(isProd() ? flags(e) : []).map(f => `<div class="warn">⚠ ${esc(f)}</div>`).join("")}
   ${isFtv() && enAttente(e) ? `<div class="info">M4 attend votre retour${last.version_id ? " sur la V" + (V.find(v => v.id === last.version_id)?.numero || "") : ""}${last.envoye_le ? ", envoyée le " + fd(last.envoye_le) : ""}.</div>` : ""}
+  ${isAuteur() && !estMien(e) ? `<div class="info">Fiche d'une autre signature : lecture seule.</div>` : ""}
 
-  <div class="sec"><h3>Statuts ${isProd() ? "" : "<small>modifiables par la prod</small>"}</h3>
+  <div class="sec"><h3>Statuts ${isProd() ? "" : isFtv() ? "<small>votre décision</small>" : "<small>modifiables par la prod</small>"}</h3>
     ${isFtv() ? "" : `<span class="lab">M4</span>${seg("statut_m4", M4, e.statut_m4, isProd())}`}
-    <span class="lab">FTV</span>${seg("statut_ftv", FTV, e.statut_ftv, isProd())}
+    <span class="lab">FTV</span>${isFtv() ? seg("ftv_dec", Object.fromEntries(FTV_DECISIONS.map(k => [k, FTV[k]])), e.statut_ftv, !!last)
+      + `<textarea id="decC" rows="2" class="resume" style="margin-top:8px" placeholder="Votre retour (facultatif, envoyé avec le statut)"></textarea>` : seg("statut_ftv", FTV, e.statut_ftv, isProd())}
     ${isProd() ? `<div class="grid2" style="margin-top:10px">
       <div><label class="lab" for="fQ">Qui retravaille</label><select id="fQ" style="width:100%"><option value="">Personne</option>${S.auteurs.map(a => `<option value="${a.id}"${a.id === e.qui_retravaille ? " selected" : ""}>${esc(a.nom)}</option>`).join("")}</select></div>
-      <div><label class="lab" for="fE">Étape</label><select id="fE" style="width:100%">${Object.entries(ETAPE).map(([k, t]) => `<option value="${k}"${k === e.etape ? " selected" : ""}>${t}</option>`).join("")}</select></div>
+      <div><label class="lab" for="fE">Étape</label><select id="fE" style="width:100%">${ETAPES.map(k => `<option value="${k}"${k === e.etape ? " selected" : ""}>${ETAPE[k]}</option>`).join("")}</select></div>
+      <div><label class="lab" for="fD">Deadline · étape ${ETAPE[e.etape] || ""}</label><input type="date" id="fD" value="${deadlineEnCours(e) || ""}" style="width:100%"></div>
+      <div><label class="lab" for="fRe">Réal</label><select id="fRe" style="width:100%"><option value="">${T?.session_id && session(T.session_id)?.realisateur_id ? "Celui de la session (" + esc(interv(session(T.session_id).realisateur_id)?.nom) + ")" : "À définir"}</option>${reals.map(r => `<option value="${r.id}"${T?.realisateur_id === r.id ? " selected" : ""}>${esc(r.nom)}</option>`).join("")}</select></div>
+      <div><label class="lab" for="fM">Monteur·se</label><select id="fM" style="width:100%"><option value="">À définir</option>${monteurs.map(r => `<option value="${r.id}"${e.monteur_id === r.id ? " selected" : ""}>${esc(r.nom)}</option>`).join("")}</select></div>
       <div><label class="lab" for="fA">Signature</label><select id="fA" style="width:100%">${S.auteurs.map(a => `<option value="${a.id}"${a.id === e.auteur_id ? " selected" : ""}>${esc(a.nom)}</option>`).join("")}</select></div>
       <div><label class="lab" for="fR">Round</label><select id="fR" style="width:100%">${S.rounds.map(r => `<option value="${r.id}"${r.id === e.round_id ? " selected" : ""}>${esc(r.nom)}</option>`).join("")}</select></div></div>` : ""}
-    ${isFtv() && enAttente(e) ? `<span class="lab">Votre décision</span><textarea id="decC" rows="2" style="width:100%;margin-bottom:8px" placeholder="Votre retour (visible par M4 et l'auteur·e)"></textarea>
-      <div class="row">${FTV_DECISIONS.map(k => `<button class="btn ${k === "accepte" ? "" : "ghost"}" data-dec="${k}">${FTV[k]}</button>`).join("")}</div>` : ""}
+    ${!isProd() && (realDe(e) || interv(e.monteur_id) || deadlineEnCours(e)) ? `<p class="ro">${[realDe(e) && "Réal : " + esc(realDe(e).nom), interv(e.monteur_id) && "Montage : " + esc(interv(e.monteur_id).nom), deadlineEnCours(e) && "Deadline : " + fd(deadlineEnCours(e))].filter(Boolean).join(" · ")}</p>` : ""}
   </div>
 
   <div class="sec"><h3>Versions <small>${e.version_courante ? "script actuel : V" + e.version_courante : "aucun script"}</small></h3>
@@ -76,28 +81,27 @@ export async function fiche(id, keepScroll) {
     ${e.etape === "pitch" && e.statut_ftv === "accepte" && peutDeposer ? `<div class="info">Pitch accepté : dépose la V1 du script ci-dessus.</div>` : ""}
   </div>
 
-  ${!isFtv() && (T || (isProd() && e.statut_ftv === "accepte")) ? `<div class="sec"><h3>Tournage</h3>
+  ${!isFtv() && (T?.session_id || (isProd() && e.statut_ftv === "accepte")) ? `<div class="sec"><h3>Tournage</h3>
     ${isProd() ? `<div class="grid2">
       <div><label class="lab" for="tS">Session</label><select id="tS" style="width:100%"><option value="">Pas de session</option>${S.sessions.map(s => `<option value="${s.id}"${T?.session_id === s.id ? " selected" : ""}>${esc(s.nom)}</option>`).join("")}</select></div>
-      <div><label class="lab" for="tJ">Jour</label><input type="date" id="tJ" value="${T?.jour || ""}" style="width:100%"${T ? "" : " disabled"}></div>
-      <div><label class="lab" for="tR">Réal</label><select id="tR" style="width:100%"${T ? "" : " disabled"}><option value="">Celui de la session${T && session(T.session_id)?.realisateur_id ? " (" + esc(interv(session(T.session_id).realisateur_id)?.nom) + ")" : ""}</option>${reals.map(r => `<option value="${r.id}"${T?.realisateur_id === r.id ? " selected" : ""}>${esc(r.nom)}</option>`).join("")}</select></div>
-      <div><label class="lab" for="tO">Ordre dans la journée</label><input type="text" inputmode="numeric" id="tO" value="${T?.ordre ?? ""}" style="width:100%"${T ? "" : " disabled"}></div></div>
-      ${T ? `<p class="ro">${sequencesDe(id).length ? sequencesDe(id).length + " séquences dépouillées · " : "Pas encore dépouillé · "}<a href="#depouillement" class="lnk" data-dep="${id}">Ouvrir le dépouillement</a></p>` : ""}`
+      <div><label class="lab" for="tJ">Jour</label><input type="date" id="tJ" value="${T?.jour || ""}" style="width:100%"${T?.session_id ? "" : " disabled"}></div>
+      <div><label class="lab" for="tO">Ordre dans la journée</label><input type="text" inputmode="numeric" id="tO" value="${T?.ordre ?? ""}" style="width:100%"${T?.session_id ? "" : " disabled"}></div></div>
+`
       : T ? `<p style="margin:0"><b>${esc(session(T.session_id)?.nom)}</b><br>${T.jour ? fdl(T.jour) : "Jour à fixer"} · réal : ${esc(interv(T.realisateur_id || session(T.session_id)?.realisateur_id)?.nom || "à confirmer")}</p>` : ""}
   </div>` : ""}
 
   <div class="sec"><h3>Notes <small>${N.length}</small></h3>
-    <ul class="notes">${N.map(n => `<li><div class="by"><span><b class="${n.source === "ftv" ? "ftv" : ""}">${esc(NOTE_PAR(n))}</b> · ${fdt(n.le)}</span>${isProd() ? `<span>${{ interne: "interne M4", auteur: "visible auteur·e", tous: "visible FTV" }[n.visibilite]}</span>` : ""}</div>${esc(n.texte)}</li>`).join("") || `<li style="color:var(--mute)">Aucune note.</li>`}</ul>
-    <div class="addn"><textarea id="nTx" rows="1" placeholder="Ajouter une note…" aria-label="Nouvelle note"></textarea>
-      ${isProd() ? `<select id="nVis" aria-label="Visible par">${Object.entries(VIS).map(([k, t]) => `<option value="${k}">${t}</option>`).join("")}</select>` : isAuteur() ? `<select id="nVis" aria-label="Visible par"><option value="auteur">Prod seulement</option><option value="tous">Prod + FTV</option></select>` : ""}
+    <ul class="notes">${N.map(n => `<li><div class="by"><span><b class="${n.source === "ftv" ? "ftv" : ""}">${esc(NOTE_PAR(n))}</b> · ${fdt(n.le)}</span>${isProd() ? `<span>${n.source === "ftv" ? "de FTV" : n.visibilite === "interne" ? "interne M4" : "visible auteur·e"}</span>` : ""}</div>${esc(n.texte)}</li>`).join("") || `<li style="color:var(--mute)">Aucune note.</li>`}</ul>
+    ${isAuteur() && !estMien(e) ? `<p class="ro">Les notes ne sont visibles que sur tes fiches.</p>` : `<div class="addn"><textarea id="nTx" rows="1" placeholder="Ajouter un commentaire…" aria-label="Nouveau commentaire"></textarea>
+      ${isProd() ? `<select id="nVis" aria-label="Visible par">${Object.entries(VIS).map(([k, t]) => `<option value="${k}">${t}</option>`).join("")}</select>` : ""}
       <button class="btn" id="nAdd">Ajouter</button></div>
-    ${isFtv() ? `<p class="ro">Vos notes sont visibles par M4 et l'auteur·e.</p>` : isAuteur() ? `<p class="ro">Les notes internes M4 ne te sont pas montrées.</p>` : ""}
+    ${isFtv() ? `<p class="ro">Vos commentaires sont visibles par M4 et l'auteur·e.</p>` : isAuteur() ? `<p class="ro">Tes commentaires sont lus par la prod.</p>` : `<p class="ro">FTV ne voit jamais les commentaires de la prod ni des auteur·es.</p>`}`}
   </div>
-  ${isFtv() ? "" : `<div class="sec"><h3>Historique</h3><ul class="hist" id="hist"><li>…</li></ul></div>`}`;
+  ${isFtv() || (isAuteur() && !estMien(e)) ? "" : `<div class="sec"><h3>Historique</h3><ul class="hist" id="hist"><li>…</li></ul></div>`}`;
 
   dr.classList.add("on"); $("scrim").classList.add("on");
   if (keepScroll) dr.scrollTop = y; else dr.scrollTop = 0;
-  if (!isFtv()) historique(id).then(h => { hist = h; if (cur === id && $("hist")) $("hist").innerHTML = h.map(x => `<li>${fdt(x.le)} · ${esc(x.quoi)}${x.avant || x.apres ? " : " + esc(x.avant ? (FTV[x.avant] || M4[x.avant] || ETAPE[x.avant] || x.avant) + " → " : "") + esc(FTV[x.apres] || M4[x.apres] || ETAPE[x.apres] || x.apres || "") : ""}${x.par ? " · " + esc(profilNom(x.par)) : ""}</li>`).join("") || "<li>Rien encore.</li>"; });
+  if ($("hist")) historique(id).then(h => { hist = h; if (cur === id && $("hist")) $("hist").innerHTML = h.map(x => `<li>${fdt(x.le)} · ${esc(x.quoi)}${x.avant || x.apres ? " : " + esc(x.avant ? (FTV[x.avant] || M4[x.avant] || ETAPE[x.avant] || x.avant) + " → " : "") + esc(FTV[x.apres] || M4[x.apres] || ETAPE[x.apres] || x.apres || "") : ""}${x.par ? " · " + esc(profilNom(x.par)) : ""}</li>`).join("") || "<li>Rien encore.</li>"; });
 
   // ---------- actions ----------
   const done = async r => { if (r) await app.refresh(); };
@@ -105,14 +109,17 @@ export async function fiche(id, keepScroll) {
     const t = ev.target;
     if (t.id === "dx") return fermerFiche();
     const b = t.closest("[data-seg] button");
-    if (b && !b.disabled) { const k = b.parentElement.dataset.seg; if (e[k] !== b.dataset.v) done(await majEpisode(id, { [k]: b.dataset.v }, "Statut mis à jour")); return; }
-    if (t.dataset.dec) { t.disabled = true; return done(await decider(dernierEnvoi(id).id, t.dataset.dec, $("decC").value.trim())); }
+    if (b && !b.disabled) {
+      const k = b.parentElement.dataset.seg;
+      if (k === "ftv_dec") { if (e.statut_ftv !== b.dataset.v || $("decC").value.trim()) done(await decider(dernierEnvoi(id).id, b.dataset.v, $("decC").value.trim())); return; }
+      if (e[k] !== b.dataset.v) done(await majEpisode(id, { [k]: b.dataset.v }, "Statut mis à jour")); return;
+    }
+
     if (t.dataset.open) return ouvrirVersion(V.find(v => v.id === +t.dataset.open));
     if (t.id === "vAdd") { const l = $("vLink").value.trim(); if (!l) return $("vLink").focus();
       if (!/^https:\/\/docs\.google\.com\//.test(l)) return toast("Colle un lien Google Docs (https://docs.google.com/…)", true); t.disabled = true; return done(await deposer(e, { lien: l, type: typeDepot, commentaire: $("vCom").value.trim() })); }
     if (t.id === "send") { t.disabled = true; return done(await envoyer(e, $("sV").value ? +$("sV").value : null, $("sLot").value.trim())); }
-    if (t.id === "nAdd") { const x = $("nTx").value.trim(); if (!x) return; t.disabled = true; return done(await ajouterNote(id, x, $("nVis")?.value || "tous")); }
-    if (t.dataset.dep) { sessionStorage.setItem("dep", t.dataset.dep); fermerFiche(); }
+    if (t.id === "nAdd") { const x = $("nTx").value.trim(); if (!x) return; t.disabled = true; return done(await ajouterNote(id, x, $("nVis")?.value || (isFtv() ? "tous" : "auteur"))); }
   };
   dr.onchange = async ev => {
     const t = ev.target;
@@ -121,7 +128,9 @@ export async function fiche(id, keepScroll) {
     if (t.id === "fQ" || t.id === "fA" || t.id === "fR") return done(await majEpisode(id, { [{ fQ: "qui_retravaille", fA: "auteur_id", fR: "round_id" }[t.id]]: t.value ? +t.value : null }, "Enregistré"));
     if (t.id === "tS") return done(await programmer(id, { session_id: t.value ? +t.value : null }));
     if (t.id === "tJ") return done(await programmer(id, { jour: t.value || null }));
-    if (t.id === "tR") return done(await programmer(id, { realisateur_id: t.value ? +t.value : null }));
+    if (t.id === "fRe") return done(await programmer(id, { realisateur_id: t.value ? +t.value : null }));
+    if (t.id === "fM") return done(await majEpisode(id, { monteur_id: t.value ? +t.value : null }, "Enregistré"));
+    if (t.id === "fD") return done(await majEpisode(id, { deadline: t.value || null, deadline_etape: t.value ? e.etape : null }, "Deadline enregistrée"));
     if (t.id === "tO") return done(await programmer(id, { ordre: t.value ? parseInt(t.value, 10) || null : null }));
   };
 }

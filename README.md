@@ -21,22 +21,25 @@ Pour l'application, je recommande Next.js ou SvelteKit avec `@supabase/supabase-
 
 | | Prod M4 | Auteur·e | FTV |
 |---|---|---|---|
-| Épisodes | tous | les siens (signés ou à retravailler par lui/elle) | seulement ceux qui lui ont été envoyés |
+| Pages | Accueil, Scripts, FTV, Planning*, Dépouillement*, Équipe | Accueil, Scripts, Mes scripts | Accueil, FTV |
+| Fiches | toutes, modifie tout | toutes en lecture ; modifie les siennes (titre, résumé, liens, versions) | seulement celles transmises |
+| Déplacer une fiche (étape) | oui, toutes les colonnes | les siennes, entre Idée, Pitch et Script | non |
 | Statut M4 | lit et modifie | lit | ne voit pas |
-| Statut FTV | modifie | lit | décide via le bouton « Votre décision » |
-| Déposer une version | oui | sur ses textes | non |
-| Télécharger un script | tout | ses textes | les versions envoyées uniquement |
-| Notes | toutes, choisit la visibilité | les siennes + celles ouvertes aux auteur·es | les siennes + celles ouvertes à FTV |
+| Statut FTV | modifie | lit | le choisit dans la fiche (Accepté, À retravailler, Pour plus tard, Refusé) |
+| Deadline, réal, monteur·se | modifie | lit | réal et monteur·se sur les cartes |
+| Commentaires | tous, choisit « interne » ou « + auteur·e » | sur ses fiches seulement | uniquement ceux de FTV |
 | Envoyer à FTV | oui | non | — |
-| Planning de tournage | gère | voit ses tournages | non |
-| Dépouillement | gère | lit (ses textes) | non |
 | Proposer un pitch | oui | oui (signé automatiquement) | non |
-| Inviter quelqu'un | demande (l'admin envoie) | demande | demande |
-| Profils et accès des comptes | non (admin seulement) | non | non |
+| Inviter, activer, désactiver | auteur·es et FTV | non | non |
+| Profils, signatures, comptes prod / admin | admin seulement | non | non |
 
-L'admin a tout ce que la prod a, plus : envoyer, refuser ou annuler les invitations, changer le profil d'un compte (y compris nommer d'autres admins), activer ou désactiver un compte. Il reste toujours au moins un admin actif.
+\* Planning et Dépouillement : pages à venir.
 
-Ces droits sont appliqués **dans la base** par des règles de sécurité par ligne (RLS), pas seulement à l'écran. Une personne qui bricolerait le site ne pourrait pas lire plus que ce que son profil autorise. Les droits ont été testés sur un Postgres local : l'auteure voit 21 épisodes, FTV en voit 98 et aucune note interne, une auteure ne peut pas changer un statut, et FTV n'accède qu'aux fichiers qui lui ont été envoyés.
+L'admin a tout ce que la prod a, plus : inviter tous les profils, changer le profil d'un compte (y compris nommer d'autres admins), lier les signatures d'auteur·e, activer ou désactiver les comptes prod et admin. Il reste toujours au moins un admin actif, et un compte marqué « protégé » ne change jamais depuis le site.
+
+Étapes d'une fiche : Idée → Pitch → Script → À tourner → Montage → Diffusé. La deadline posée dans une fiche vaut pour l'étape en cours ; elle disparaît des cartes quand la fiche change d'étape.
+
+Ces droits sont appliqués **dans la base** par des règles de sécurité par ligne (RLS), pas seulement à l'écran. Une personne qui bricolerait le site ne pourrait pas lire plus que ce que son profil autorise. Les droits ont été testés sur un Postgres local : une auteure ne voit les notes que de ses fiches, FTV ne voit que les commentaires de FTV, une auteure ne peut pas changer un statut, et FTV n'accède qu'aux fichiers qui lui ont été envoyés.
 
 ## Comment on dépose et on garde les scripts
 

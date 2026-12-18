@@ -53,6 +53,15 @@ export const notesDe = id => S.notes.filter(n => n.episode_id === id);
 export const tournageDe = id => S.tournages.find(t => t.episode_id === id && t.session_id);
 export const sequencesDe = id => S.sequences.filter(s => s.episode_id === id).sort((a, b) => a.numero - b.numero);
 export const elementsDe = sid => S.elements.filter(x => x.sequence_id === sid);
+export const tournageEp = id => S.tournages.find(t => t.episode_id === id);
+export const realDe = e => { const t = tournageEp(e.id); return interv(t?.realisateur_id || session(t?.session_id)?.realisateur_id); };
+export const monteurDe = e => interv(e.monteur_id);
+// La deadline ne vaut que pour l'étape où elle a été posée.
+export const deadlineEnCours = e => e.deadline && (!e.deadline_etape || e.deadline_etape === e.etape) ? e.deadline : null;
+export const transmis = e => e.statut_ftv !== "pas_envoye" || S.envois.some(v => v.episode_id === e.id);
+const ECRITURE = ["idee", "pitch", "script"];
+// Qui peut glisser cette fiche vers cette étape ?
+export const peutDeplacer = (e, vers) => isProd() || (isAuteur() && estMien(e) && ECRITURE.includes(e.etape) && (!vers || ECRITURE.includes(vers)));
 export const flags = e => {
   const f = [];
   if (e.etape !== "idee" && e.statut_m4 === "a_definir") f.push("Statut M4 à définir");
@@ -93,7 +102,9 @@ export const historique = async id => (await sb.from("historique").select("*").e
 
 export async function programmer(episode_id, patch) {
   const cur = S.tournages.find(t => t.episode_id === episode_id);
-  if (patch.session_id === null && cur) return run(sb.from("tournages").delete().eq("episode_id", episode_id), "Retiré du planning");
+  if (patch.session_id === null && cur) return cur.realisateur_id  // garde le réal choisi
+    ? run(sb.from("tournages").update({ session_id: null, jour: null, ordre: null }).eq("episode_id", episode_id), "Retiré du planning")
+    : run(sb.from("tournages").delete().eq("episode_id", episode_id), "Retiré du planning");
   return run(sb.from("tournages").upsert({ ...(cur || {}), episode_id, ...patch }), "Planning mis à jour");
 }
 export const creerSession = row => run(sb.from("sessions_tournage").insert(row), "Session créée");
@@ -110,9 +121,9 @@ export const creerAuteur = nom => run(sb.from("auteurs").insert({ nom }), "Signa
 export const creerIntervenant = row => run(sb.from("intervenants").insert(row), "Ajouté");
 
 // ---------- Invitations ----------
-// Tout compte actif peut demander ; seul un admin envoie (fonction Netlify « inviter »).
+// Admin : tous profils ; prod : auteur·es et FTV (fonction Netlify « inviter »).
 export const demanderInvitation = row => run(sb.from("invitations").insert({ ...row, demande_par: S.me.id }).select().single()
-  .then(r => r.error?.code === "23505" ? { error: new Error("une invitation est déjà en cours pour cet email") } : r), isAdmin() ? null : "Demande transmise aux admins");
+  .then(r => r.error?.code === "23505" ? { error: new Error("une invitation est déjà en cours pour cet email") } : r), isProd() ? null : "Demande transmise");
 export const majInvitation = (id, patch, msg) => run(sb.from("invitations").update(patch).eq("id", id), msg);
 export async function envoyerInvitation(id) {
   const { data: { session } } = await sb.auth.getSession();
