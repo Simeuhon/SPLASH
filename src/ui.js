@@ -22,3 +22,15 @@ export async function run(p, okMsg) {
   try { const r = await p; if (r?.error) throw r.error; if (okMsg) toast(okMsg); return r?.data ?? true; }
   catch (e) { console.error(e); toast("Refusé : " + (e.message || e), true); return null; }
 }
+
+// Lien d'export PDF d'un Google Doc (version du moment ; onglet conservé s'il est précisé).
+// Il faut avoir accès au doc avec son compte Google pour que le téléchargement marche.
+export function pdfGoogle(url) {
+  const m = /docs\.google\.com\/document\/d\/([\w-]+)/.exec(url || "");
+  if (!m) return null;
+  const tab = /[?&]tab=(t\.[\w-]+)/.exec(url)?.[1];
+  return `https://docs.google.com/document/d/${m[1]}/export?format=pdf${tab ? "&tab=" + tab : ""}`;
+}
+// Boutons « Ouvrir ↗ » + « PDF ↓ » pour un lien Google Doc.
+export const boutonsDoc = (url, nom) => url ? `<a class="btn ghost mini" href="${esc(url)}" target="_blank" rel="noopener">${nom} ↗</a>${pdfGoogle(url)
+  ? `<a class="btn ghost mini" href="${esc(pdfGoogle(url))}" target="_blank" rel="noopener" title="Télécharger la version actuelle en PDF">PDF ↓</a>` : ""}` : "";

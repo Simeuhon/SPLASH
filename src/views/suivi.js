@@ -14,7 +14,7 @@ const COLS = {
     { k: "ret", h: "À retravailler", hint: "Quelqu'un doit reprendre le texte.", fn: aRetravailler, hot: 1 },
     { k: "scr", h: "Acceptés, à scripter", hint: "Pitch validé par FTV, pas encore de script.", fn: e => e.etape === "pitch" && e.statut_ftv === "accepte" },
     { k: "pla", h: "Acceptés, à planifier", hint: "Script validé, pas encore de session de tournage.", fn: e => e.etape === "script" && e.statut_ftv === "accepte" && !tournageDe(e.id) },
-    { k: "cor", h: "À corriger", hint: "Statut manquant, ni lien ni fichier.", fn: e => flags(e).length > 0 }],
+    { k: "cor", h: "À corriger", hint: "Statut manquant ou script sans lien Google Doc.", fn: e => flags(e).length > 0 }],
   auteur: [
     { k: "ret", h: "À retravailler", hint: "Retour reçu : à toi de jouer.", fn: e => aRetravailler(e) && estMien(e), hot: 1 },
     { k: "lec", h: "Chez FTV", hint: "Envoyés, en attente de réponse.", fn: enAttente },

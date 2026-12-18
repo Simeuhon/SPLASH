@@ -4,7 +4,7 @@ import {
   historique, programmer,
 } from "../store.js";
 import { M4, FTV, ETAPE, VIS, FTV_DECISIONS } from "../labels.js";
-import { $, esc, chip, fd, fdl, fdt, days } from "../ui.js";
+import { $, esc, chip, fd, fdl, fdt, days, boutonsDoc, toast } from "../ui.js";
 import { app } from "../app.js";
 
 let cur = null, hist = [];
@@ -51,17 +51,16 @@ export async function fiche(id, keepScroll) {
   </div>
 
   <div class="sec"><h3>Versions <small>${e.version_courante ? "script actuel : V" + e.version_courante : "aucun script"}</small></h3>
-    <ul class="vl">${V.slice().reverse().map(v => `<li><b>${v.type === "pitch" ? "P" : "V"}${v.numero}</b><span class="f">${esc(v.fichier ? v.fichier.split("/").pop() : "Lien Google Doc")}${v.commentaire ? " · " + esc(v.commentaire) : ""}<br>déposée le ${fdt(v.depose_le)}${v.depose_par ? " par " + esc(profilNom(v.depose_par)) : ""}</span><button class="btn ghost mini" data-open="${v.id}">Ouvrir</button></li>`).join("")}
-      ${e.version_courante && !V.some(v => v.type === "script" && v.numero === e.version_courante) ? `<li><b>V${e.version_courante}</b><span class="f">Importée du Sheet${e.lien_gdoc ? "" : " · pas de fichier"}</span></li>` : ""}</ul>
+    <ul class="vl">${V.slice().reverse().map(v => `<li><b>${v.type === "pitch" ? "P" : "V"}${v.numero}</b><span class="f">${esc(v.fichier ? v.fichier.split("/").pop() : "Lien Google Doc")}${v.commentaire ? " · " + esc(v.commentaire) : ""}<br>déposée le ${fdt(v.depose_le)}${v.depose_par ? " par " + esc(profilNom(v.depose_par)) : ""}</span>${v.lien && !v.fichier ? `<span class="row" style="gap:6px">${boutonsDoc(v.lien, "Ouvrir")}</span>` : `<button class="btn ghost mini" data-open="${v.id}">Ouvrir</button>`}</li>`).join("")}
+      ${e.version_courante && !V.some(v => v.type === "script" && v.numero === e.version_courante) ? `<li><b>V${e.version_courante}</b><span class="f">Importée du Sheet${e.lien_gdoc ? "" : " · pas de lien"}</span></li>` : ""}</ul>
     ${peutLiens ? `<div class="grid2" style="margin-top:8px">
       <div><label class="lab" for="fLP">Lien du pitch</label><input type="url" id="fLP" value="${esc(e.lien_pitch || "")}" placeholder="https://docs.google.com/…" style="width:100%"></div>
-      <div><label class="lab" for="fLG">Doc de travail du script</label><input type="url" id="fLG" value="${esc(e.lien_gdoc || "")}" placeholder="https://docs.google.com/…" style="width:100%"></div></div>`
-      : `<div class="row" style="margin-top:8px">${e.lien_pitch ? `<a class="lnk" href="${esc(e.lien_pitch)}" target="_blank" rel="noopener">Pitch ↗</a>` : ""}${e.lien_gdoc && !isFtv() ? `<a class="lnk" href="${esc(e.lien_gdoc)}" target="_blank" rel="noopener">Doc de travail ↗</a>` : ""}</div>`}
-    ${peutDeposer ? `<div class="drop" id="drop"><input type="file" id="file" accept=".pdf,.docx,.odt,.fdx,.txt" hidden>
-      Déposer la <b>${typeDepot === "pitch" ? "version " + nV + " du pitch" : "V" + nV + " du script"}</b> : glisse le PDF ici ou <label for="file">choisis un fichier</label>
-      <div class="row" style="margin-top:10px"><input type="url" id="vLink" placeholder="…ou colle le lien de l'onglet Google Doc" style="flex:1 1 200px"><button class="btn ghost" id="vAdd">Déposer</button></div>
+      <div><label class="lab" for="fLG">Script (Google Doc)</label><input type="url" id="fLG" value="${esc(e.lien_gdoc || "")}" placeholder="https://docs.google.com/…" style="width:100%"></div></div>` : ""}
+    ${e.lien_pitch || (e.lien_gdoc && !isFtv()) ? `<div class="row" style="margin-top:8px;gap:6px">${e.lien_pitch ? `<a class="btn ghost mini" href="${esc(e.lien_pitch)}" target="_blank" rel="noopener">Pitch ↗</a>` : ""}${isFtv() ? "" : boutonsDoc(e.lien_gdoc, "Script")}</div>` : ""}
+    ${peutDeposer ? `<div class="drop">Déposer la <b>${typeDepot === "pitch" ? "version " + nV + " du pitch" : "V" + nV + " du script"}</b> : colle le lien du Google Doc (ou de son onglet)
+      <div class="row" style="margin-top:10px"><input type="url" id="vLink" placeholder="https://docs.google.com/document/d/…" style="flex:1 1 200px"><button class="btn ghost" id="vAdd">Déposer</button></div>
       <input type="text" id="vCom" placeholder="Commentaire (facultatif) : ce qui change dans cette version" style="width:100%;margin-top:8px"></div>
-      <p class="ro">Une version déposée est figée : on ne l'écrase pas, on en dépose une nouvelle.${typeDepot === "script" && e.etape === "pitch" ? " Le pitch passera en étape Script." : ""}</p>` : ""}
+      <p class="ro">Chaque version garde son lien : on ne l'écrase pas, on en dépose une nouvelle. « PDF ↓ » télécharge l'état actuel du doc.${typeDepot === "script" && e.etape === "pitch" ? " Le pitch passera en étape Script." : ""}</p>` : ""}
   </div>
 
   <div class="sec"><h3>Envois à FTV <small>${E.length} envoi${E.length > 1 ? "s" : ""}</small></h3>
@@ -109,7 +108,8 @@ export async function fiche(id, keepScroll) {
     if (b && !b.disabled) { const k = b.parentElement.dataset.seg; if (e[k] !== b.dataset.v) done(await majEpisode(id, { [k]: b.dataset.v }, "Statut mis à jour")); return; }
     if (t.dataset.dec) { t.disabled = true; return done(await decider(dernierEnvoi(id).id, t.dataset.dec, $("decC").value.trim())); }
     if (t.dataset.open) return ouvrirVersion(V.find(v => v.id === +t.dataset.open));
-    if (t.id === "vAdd") { const l = $("vLink").value.trim(); if (!l) return $("vLink").focus(); t.disabled = true; return done(await deposer(e, { lien: l, type: typeDepot, commentaire: $("vCom").value.trim() })); }
+    if (t.id === "vAdd") { const l = $("vLink").value.trim(); if (!l) return $("vLink").focus();
+      if (!/^https:\/\/docs\.google\.com\//.test(l)) return toast("Colle un lien Google Docs (https://docs.google.com/…)", true); t.disabled = true; return done(await deposer(e, { lien: l, type: typeDepot, commentaire: $("vCom").value.trim() })); }
     if (t.id === "send") { t.disabled = true; return done(await envoyer(e, $("sV").value ? +$("sV").value : null, $("sLot").value.trim())); }
     if (t.id === "nAdd") { const x = $("nTx").value.trim(); if (!x) return; t.disabled = true; return done(await ajouterNote(id, x, $("nVis")?.value || "tous")); }
     if (t.dataset.dep) { sessionStorage.setItem("dep", t.dataset.dep); fermerFiche(); }
@@ -123,12 +123,5 @@ export async function fiche(id, keepScroll) {
     if (t.id === "tJ") return done(await programmer(id, { jour: t.value || null }));
     if (t.id === "tR") return done(await programmer(id, { realisateur_id: t.value ? +t.value : null }));
     if (t.id === "tO") return done(await programmer(id, { ordre: t.value ? parseInt(t.value, 10) || null : null }));
-    if (t.id === "file" && t.files[0]) return done(await deposer(e, { file: t.files[0], type: typeDepot, commentaire: $("vCom").value.trim() }));
   };
-  const dz = $("drop");
-  if (dz) {
-    dz.ondragover = ev => { ev.preventDefault(); dz.classList.add("on"); };
-    dz.ondragleave = () => dz.classList.remove("on");
-    dz.ondrop = async ev => { ev.preventDefault(); dz.classList.remove("on"); const f = ev.dataTransfer.files[0]; if (f) done(await deposer(e, { file: f, type: typeDepot, commentaire: $("vCom").value.trim() })); };
-  }
 }

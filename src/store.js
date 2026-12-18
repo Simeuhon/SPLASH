@@ -56,7 +56,7 @@ export const elementsDe = sid => S.elements.filter(x => x.sequence_id === sid);
 export const flags = e => {
   const f = [];
   if (e.etape !== "idee" && e.statut_m4 === "a_definir") f.push("Statut M4 à définir");
-  if (e.etape === "script" && !e.lien_gdoc && !versionsDe(e.id).length) f.push("Script sans lien ni fichier");
+  if (e.etape === "script" && !e.lien_gdoc && !versionsDe(e.id).length) f.push("Script sans lien Google Doc");
   return f;
 };
 export const prochaineVersion = (e, type = "script") =>

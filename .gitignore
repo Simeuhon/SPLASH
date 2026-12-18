@@ -6,3 +6,4 @@ dist
 *.zip
 package-lock.json
 seed.sql
+liens.sql

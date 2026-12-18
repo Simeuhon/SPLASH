@@ -40,12 +40,11 @@ Ces droits sont appliqués **dans la base** par des règles de sécurité par li
 
 ## Comment on dépose et on garde les scripts
 
-1. **Le Google Doc reste l'atelier.** Un doc par épisode, un onglet par version, comme aujourd'hui. Son lien est enregistré dans la fiche.
-2. **Une version déposée est figée.** Quand un texte est prêt, on dépose son PDF (ou on colle le lien de l'onglet) dans la fiche. Le site lui donne le numéro suivant (V3 → V4) et le range dans `scripts/<épisode>/v4-….pdf`. Personne ne peut écraser ni effacer une version, sauf la prod.
-3. **On envoie une version précise à FTV.** Chaque envoi enregistre la version, le lot (« Round 3 · 2ème batch ») et la date. FTV ne voit que ce qui lui a été envoyé.
-4. **FTV répond dans le site.** Sa décision date le retour. Le statut, la date de validation et le délai de réponse se mettent à jour tout seuls.
-
-Le stockage Supabase accepte les formats suivants : PDF, Word, LibreOffice, Final Draft et texte, jusqu'à 20 Mo par fichier.
+1. **Les textes sont des Google Docs.** Un doc par script (ou un onglet par version). Le lien du pitch et celui du script sont enregistrés dans la fiche.
+2. **Chaque version garde son lien.** Quand un texte est prêt, on colle le lien du doc (ou de son onglet) dans la fiche. Le site lui donne le numéro suivant (V3 → V4). On n'écrase pas une version, on en dépose une nouvelle.
+3. **PDF ↓** à côté de chaque lien de script télécharge l'état actuel du doc en PDF (export Google). Il faut avoir accès au doc avec son compte Google : partager les scripts avec les personnes concernées, ou « tous les utilisateurs disposant du lien ». Les fichiers Word importés dans Drive ne s'exportent pas ainsi.
+4. **On envoie une version précise à FTV.** Chaque envoi enregistre la version, le lot (« Round 3 · 2ème batch ») et la date. FTV ne voit que ce qui lui a été envoyé.
+5. **FTV répond dans le site.** Sa décision date le retour. Le statut, la date de validation et le délai de réponse se mettent à jour tout seuls.
 
 ## Dates suivies automatiquement
 
