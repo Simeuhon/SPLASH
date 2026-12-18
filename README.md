@@ -1,10 +1,11 @@
 # Splash · suivi des pitchs, scripts et tournages
 
 Un site web pour remplacer le Sheet « [M4] SPLASH – Référentiel pitchs & scripts ».
-Trois profils : **Prod** (M4), **Auteur·e**, **FTV**. Chaque profil a ses propres droits.
+Quatre profils : **Admin**, **Prod** (M4), **Auteur·e**, **FTV**. Chaque profil a ses propres droits. L'admin a tous les droits de la prod et gère en plus les comptes et les invitations.
 
 - `src/` : le site (Vite, JavaScript sans framework, `@supabase/supabase-js`).
-- `supabase/migrations/…_init.sql` : la base de données, les droits par profil et le stockage des scripts.
+- `supabase/migrations/` : la base de données, les droits par profil et le stockage des scripts (trois fichiers, à exécuter dans l'ordre).
+- `netlify/functions/inviter.mjs` : l'envoi des invitations, seul endroit qui utilise la clé secrète Supabase.
 - `seed.sql` (hors dépôt, il contient les données du Sheet) : l'import des 137 lignes, à exécuter une seule fois.
 
 ## Hébergement
@@ -30,6 +31,10 @@ Pour l'application, je recommande Next.js ou SvelteKit avec `@supabase/supabase-
 | Planning de tournage | gère | voit ses tournages | non |
 | Dépouillement | gère | lit (ses textes) | non |
 | Proposer un pitch | oui | oui (signé automatiquement) | non |
+| Inviter quelqu'un | demande (l'admin envoie) | demande | demande |
+| Profils et accès des comptes | non (admin seulement) | non | non |
+
+L'admin a tout ce que la prod a, plus : envoyer, refuser ou annuler les invitations, changer le profil d'un compte (y compris nommer d'autres admins), activer ou désactiver un compte. Il reste toujours au moins un admin actif.
 
 Ces droits sont appliqués **dans la base** par des règles de sécurité par ligne (RLS), pas seulement à l'écran. Une personne qui bricolerait le site ne pourrait pas lire plus que ce que son profil autorise. Les droits ont été testés sur un Postgres local : l'auteure voit 21 épisodes, FTV en voit 98 et aucune note interne, une auteure ne peut pas changer un statut, et FTV n'accède qu'aux fichiers qui lui ont été envoyés.
 
@@ -60,22 +65,29 @@ Le stockage Supabase accepte les formats suivants : PDF, Word, LibreOffice, Fina
 ## Mise en route
 
 ### 1. Supabase (une seule fois)
-1. *SQL Editor* → coller tout `supabase/migrations/20261218000000_init.sql` → **Run**.
-2. Toujours dans *SQL Editor* → coller `seed.sql` (fourni à part) → **Run** (les 137 lignes du Sheet).
-3. *Authentication → URL Configuration* : **Site URL** = l'adresse Netlify du site (ex. `https://splash-m4.netlify.app`) ; l'ajouter aussi dans **Redirect URLs**.
-4. Se connecter une première fois sur le site avec son email, puis dans *SQL Editor* :
-   `update public.profils set role = 'prod', actif = true where email = 'ton.email@exemple.fr';`
-   Ensuite tout se gère dans l'onglet **Équipe** du site.
+1. *SQL Editor* : exécuter, dans l'ordre, chaque fichier de `supabase/migrations/` (une requête par fichier, **Run**).
+2. *SQL Editor* : coller `seed.sql` (fourni à part) → **Run** (les 137 lignes du Sheet).
+3. *Authentication → URL Configuration* : **Site URL** = l'adresse Netlify du site ; l'ajouter aussi dans **Redirect URLs**.
+4. *Authentication → Sign In / Providers* : désactiver **Allow new users to sign up** (on n'entre que sur invitation).
+5. *Authentication → Emails → SMTP Settings* : brancher un serveur d'envoi (le service intégré n'écrit qu'aux membres de l'équipe Supabase).
+6. *Authentication → Emails → Templates* :
+   - **Invite user** : le lien doit pointer vers `{{ .SiteURL }}/?token_hash={{ .TokenHash }}&type=invite`
+   - **Reset password** : `{{ .SiteURL }}/?token_hash={{ .TokenHash }}&type=recovery`
+7. Premier admin, dans *SQL Editor*, une fois son compte créé :
+   `update public.profils set role = 'admin', actif = true where email = 'ton.email@exemple.fr';`
 
 ### 2. Netlify
-1. *Add new site → Import an existing project → GitHub →* `Simeuhon/SPLASH`. Netlify lit `netlify.toml` (build `npm run build`, dossier `dist`).
+1. *Add new site → Import an existing project → GitHub →* `Simeuhon/SPLASH`. Netlify lit `netlify.toml` (build `npm run build`, dossier `dist`, fonctions `netlify/functions`).
 2. *Site configuration → Environment variables* :
    - `VITE_SUPABASE_URL` = `https://sciepkkguaorvqifclot.supabase.co`
    - `VITE_SUPABASE_PUBLISHABLE_KEY` = la clé `sb_publishable_…`
+   - `SUPABASE_SECRET_KEY` = la clé `sb_secret_…` (sans préfixe `VITE_` : elle reste côté serveur, jamais dans le site)
 3. *Deploys → Trigger deploy*. Chaque modification poussée sur GitHub republie le site.
 
-### 3. Inviter l'équipe
-Envoyer l'adresse du site. Chacun se connecte avec son email (lien magique, sans mot de passe) et apparaît dans **Équipe** en attente : choisir son profil, le lier à sa signature d'auteur·e, cliquer **Activer**.
+### 3. Comptes
+- **Inviter** : onglet **Équipe** → email, profil, signature d'auteur·e → **Envoyer l'invitation**. Tout le monde peut *demander* une invitation (onglet Équipe ou Inviter) ; seuls les admins l'envoient, la refusent ou l'annulent.
+- **La personne invitée** reçoit un mail, indique son prénom, son nom et choisit son mot de passe : elle arrive directement sur le site, avec son profil.
+- **Connexion** : email + mot de passe, valable 10 jours dans le même navigateur. Ensuite le site redemande le mot de passe. Lien « Mot de passe oublié » sur la page de connexion.
 
 ### En local
 ```bash

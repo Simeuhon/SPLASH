@@ -5,13 +5,13 @@ import { run, today } from "./ui.js";
 // centaines de lignes) ; la base filtre selon le profil (RLS).
 export const S = {
   me: null, profils: [], auteurs: [], membres: [], rounds: [], episodes: [], envois: [], notes: [], versions: [],
-  tournages: [], sessions: [], intervenants: [], sequences: [], elements: [],
+  tournages: [], sessions: [], intervenants: [], sequences: [], elements: [], invitations: [],
 };
 const TABLES = {
   profils: ["profils", "nom"], auteurs: ["auteurs", "nom"], membres: ["auteur_membres"], rounds: ["rounds", "id"],
   episodes: ["episodes", "id"], envois: ["envois", "id"], notes: ["notes", "le"], versions: ["versions", "numero"],
   tournages: ["tournages"], sessions: ["sessions_tournage", "date_debut"], intervenants: ["intervenants", "nom"],
-  sequences: ["sequences", "numero"], elements: ["elements", "id"],
+  sequences: ["sequences", "numero"], elements: ["elements", "id"], invitations: ["invitations", "id"],
 };
 
 export async function loadMe() {
@@ -34,7 +34,8 @@ export async function loadAll() {
 
 // ---------- Lecture ----------
 export const role = () => S.me?.role;
-export const isProd = () => role() === "prod";
+export const isAdmin = () => role() === "admin";
+export const isProd = () => role() === "prod" || isAdmin();  // l'admin a tous les droits de la prod
 export const isAuteur = () => role() === "auteur";
 export const isFtv = () => role() === "ftv";
 export const ep = id => S.episodes.find(e => e.id === id);
@@ -87,7 +88,7 @@ export async function ouvrirVersion(v) {
 export const envoyer = (e, version_id, lot) => run(sb.from("envois").insert({ episode_id: e.id, version_id, lot: lot || null, envoye_le: today() }), "Envoyé à FTV");
 export const decider = (envoi, decision, commentaire) => run(sb.rpc("decision_ftv", { p_envoi: envoi, p_decision: decision, p_commentaire: commentaire || null }), "Décision enregistrée");
 export const ajouterNote = (episode_id, texte, visibilite) =>
-  run(sb.from("notes").insert({ episode_id, texte, visibilite, source: role(), par: S.me.id }), "Note ajoutée");
+  run(sb.from("notes").insert({ episode_id, texte, visibilite, source: isProd() ? "prod" : role(), par: S.me.id }), "Note ajoutée");
 export const historique = async id => (await sb.from("historique").select("*").eq("episode_id", id).order("le", { ascending: false }).limit(50)).data || [];
 
 export async function programmer(episode_id, patch) {
@@ -107,6 +108,23 @@ export const lierSignature = (auteur_id, profil_id) => run(sb.from("auteur_membr
 export const delierSignature = (auteur_id, profil_id) => run(sb.from("auteur_membres").delete().match({ auteur_id, profil_id }), "Signature retirée");
 export const creerAuteur = nom => run(sb.from("auteurs").insert({ nom }), "Signature créée");
 export const creerIntervenant = row => run(sb.from("intervenants").insert(row), "Ajouté");
+
+// ---------- Invitations ----------
+// Tout compte actif peut demander ; seul un admin envoie (fonction Netlify « inviter »).
+export const demanderInvitation = row => run(sb.from("invitations").insert({ ...row, demande_par: S.me.id }).select().single()
+  .then(r => r.error?.code === "23505" ? { error: new Error("une invitation est déjà en cours pour cet email") } : r), isAdmin() ? null : "Demande transmise aux admins");
+export const majInvitation = (id, patch, msg) => run(sb.from("invitations").update(patch).eq("id", id), msg);
+export async function envoyerInvitation(id) {
+  const { data: { session } } = await sb.auth.getSession();
+  return run((async () => {
+    const r = await fetch("/.netlify/functions/inviter", {
+      method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + session?.access_token }, body: JSON.stringify({ id }),
+    });
+    const body = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(body.error || `Erreur ${r.status}`);
+    return { data: body };
+  })(), "Invitation envoyée");
+}
 
 // ---------- Temps réel : on recharge quand quelqu'un d'autre écrit ----------
 export function ecouter(onChange) {

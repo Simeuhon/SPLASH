@@ -2,7 +2,8 @@
 export const M4 = { a_definir: "À définir", accepte: "Accepté", a_retravailler: "À retravailler", refuse: "Refusé", pas_presente: "Pas présenté" };
 export const FTV = { pas_envoye: "Pas envoyé", envoye: "Envoyé", en_lecture: "En lecture", accepte: "Accepté", a_retravailler: "À retravailler", pour_plus_tard: "Pour plus tard", refuse: "Refusé" };
 export const ETAPE = { idee: "Idée", pitch: "Pitch", script: "Script", pret_tournage: "Prêt à tourner", tourne: "Tourné", monte: "Monté", livre: "Livré" };
-export const ROLE = { prod: "Prod M4", auteur: "Auteur·e", ftv: "FTV" };
+export const ROLE = { admin: "Admin", prod: "Prod M4", auteur: "Auteur·e", ftv: "FTV" };
+export const INVIT = { demandee: "Demandée", envoyee: "Envoyée", acceptee: "Acceptée", refusee: "Refusée", annulee: "Annulée" };
 export const SESSION = { a_planifier: "À planifier", planifiee: "Planifiée", confirmee: "Confirmée", tournee: "Tournée", annulee: "Annulée" };
 export const CAT = { role: "Rôle", figuration: "Figuration", decor: "Décor", accessoire: "Accessoire", costume: "Costume", maquillage: "Maquillage", vehicule: "Véhicule", effet: "Effet", son: "Son", autre: "Autre" };
 export const CAT_PL = { role: "rôles", figuration: "figurants", decor: "décors", accessoire: "accessoires", costume: "costumes", maquillage: "maquillage", vehicule: "véhicules", effet: "effets", son: "son", autre: "autres" };

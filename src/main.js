@@ -3,6 +3,7 @@ import { sb, configOk } from "./supabase.js";
 import { S, loadMe, loadAll, ecouter, role } from "./store.js";
 import { app } from "./app.js";
 import { $, esc, toast } from "./ui.js";
+import { pageConnexion, pageLien, lienMail, erreurLien, expiree, deconnecter } from "./auth.js";
 import { ROLE } from "./labels.js";
 import { suivi } from "./views/suivi.js";
 import { envois } from "./views/envois.js";
@@ -12,9 +13,10 @@ import { equipe } from "./views/equipe.js";
 import { fiche, fermerFiche, ficheOuverte } from "./views/fiche.js";
 
 const TABS = {
+  admin: [["suivi", "Suivi"], ["envois", "Envois FTV"], ["planning", "Planning"], ["depouillement", "Dépouillement"], ["equipe", "Équipe"]],
   prod: [["suivi", "Suivi"], ["envois", "Envois FTV"], ["planning", "Planning"], ["depouillement", "Dépouillement"], ["equipe", "Équipe"]],
-  auteur: [["suivi", "Mes textes"], ["planning", "Tournages"]],
-  ftv: [["suivi", "À lire"], ["envois", "Historique des envois"]],
+  auteur: [["suivi", "Mes textes"], ["planning", "Tournages"], ["equipe", "Inviter"]],
+  ftv: [["suivi", "À lire"], ["envois", "Historique des envois"], ["equipe", "Inviter"]],
 };
 const VIEWS = { suivi, envois, planning, depouillement, equipe };
 let started = false, channel = null;
@@ -29,10 +31,10 @@ function shell() {
   const v = vue(), ini = (S.me.nom || "?").split(/\s+/).map(w => w[0]).join("").slice(0, 2).toUpperCase();
   $("app").innerHTML = `<nav class="top"><div class="wrap">
       <span class="brand">Splash</span>
-      <div class="tabs">${TABS[role()].map(([k, t]) => `<a href="#${k}"${k === v ? ' aria-current="page"' : ""}>${t}</a>`).join("")}</div>
+      <div class="tabs">${TABS[role()].map(([k, t]) => `<a href="#${k}"${k === v ? ' aria-current="page"' : ""}>${t}${k === "equipe" ? `<span class="badge" id="bdg"></span>` : ""}</a>`).join("")}</div>
       <span class="me"><span class="live" title="Mises à jour en direct"></span><span class="av">${esc(ini)}</span>${esc(S.me.nom)} · ${ROLE[role()]}<button id="out">Déconnexion</button></span>
     </div></nav><div class="wrap" id="view"></div>`;
-  $("out").onclick = async () => { await sb.auth.signOut(); location.hash = ""; location.reload(); };
+  $("out").onclick = async () => { await deconnecter(); location.hash = ""; location.reload(); };
   render();
 }
 
@@ -44,33 +46,22 @@ function render() {
   const live = document.querySelector(".live");
   if (live) live.classList.toggle("off", !document.body.dataset.live);
   if (ficheOuverte()) fiche(ficheOuverte(), true);
+  const bdg = $("bdg"), n = role() === "admin" ? S.invitations.filter(i => i.statut === "demandee").length : 0;
+  if (bdg) { bdg.textContent = n || ""; bdg.title = n ? `${n} demande${n > 1 ? "s" : ""} d'invitation` : ""; }
 }
 
 app.rerender = render;
 app.refresh = async () => { await loadAll(); render(); };
 app.openFiche = id => fiche(id);
 
-function login(msg) {
-  $("app").innerHTML = `<div class="login"><form id="lf">
-    <h1>Splash</h1><p class="hint" style="font-size:15px">Suivi des pitchs, scripts et tournages. Entre ton email : tu reçois un lien de connexion, sans mot de passe.</p>
-    ${msg || ""}
-    <label class="lab" for="em">Email</label><input type="email" id="em" required autocomplete="email" placeholder="prenom@exemple.fr">
-    <button class="btn">Recevoir le lien</button></form></div>`;
-  $("lf").onsubmit = async ev => {
-    ev.preventDefault();
-    const email = $("em").value.trim(), b = ev.submitter; b.disabled = true;
-    const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname } });
-    b.disabled = false;
-    login(error ? `<div class="err">${esc(error.message)}</div>` : `<div class="ok">C'est parti : ouvre le lien reçu à <b>${esc(email)}</b>, depuis ce navigateur.</div>`);
-  };
-}
+const login = msg => pageConnexion(boot, msg);
 
 function attente() {
   $("app").innerHTML = `<div class="login"><form><h1>Presque…</h1>
     <p>Ton compte <b>${esc(S.me.email)}</b> est créé. La prod doit maintenant l'activer et te donner ton profil (auteur·e, prod ou FTV).</p>
     <p class="hint">Recharge cette page une fois prévenu·e.</p>
     <button type="button" class="btn ghost" id="out">Se déconnecter</button></form></div>`;
-  $("out").onclick = async () => { await sb.auth.signOut(); location.reload(); };
+  $("out").onclick = async () => { await deconnecter(); location.reload(); };
 }
 
 let booting = null;
@@ -79,6 +70,15 @@ async function demarrer() {
   if (!configOk) {
     $("app").innerHTML = `<div class="login"><div class="err">Configuration manquante : renseigner VITE_SUPABASE_URL et VITE_SUPABASE_PUBLISHABLE_KEY (fichier .env.local, ou variables d'environnement Netlify).</div></div>`;
     return;
+  }
+  const lien = lienMail();
+  if (lien) return pageLien(lien, boot);
+  const msgLien = erreurLien();
+  if (msgLien) return login(`<div class="err">${esc(msgLien)}</div>`);
+  const { data: { session } } = await sb.auth.getSession();
+  if (session && expiree()) {
+    await deconnecter(); started = false;
+    return login(`<div class="ok">Session terminée après 10 jours : entre à nouveau ton mot de passe.</div>`);
   }
   const me = await loadMe();
   if (!me) { started = false; return login(); }
@@ -89,9 +89,10 @@ async function demarrer() {
     started = true;
     addEventListener("hashchange", () => { fermerFiche(); render(); });
     channel = ecouter(app.refresh);
-    addEventListener("focus", () => app.refresh());
+    addEventListener("focus", () => expiree() ? deconnecter().then(() => location.reload()) : app.refresh());
   }
 }
 
-sb?.auth.onAuthStateChange((ev) => { if (ev === "SIGNED_IN" && !started) boot(); if (ev === "SIGNED_OUT") { started = false; channel?.unsubscribe(); } });
+// Les connexions (mot de passe, invitation) relancent boot() elles-mêmes.
+sb?.auth.onAuthStateChange(ev => { if (ev === "SIGNED_OUT") { started = false; channel?.unsubscribe(); } });
 boot().catch(e => { console.error(e); toast("Erreur de chargement : " + e.message, true); });
