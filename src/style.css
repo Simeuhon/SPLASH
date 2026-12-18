@@ -210,3 +210,9 @@ dialog input,dialog select,dialog textarea{width:100%}
 /* fiche */
 textarea.resume{width:100%;resize:none}
 .resume-lu{margin:0;white-space:pre-wrap}
+.acts{display:flex;gap:6px;flex-wrap:wrap}
+nav.top .btn.ghost{border-color:rgb(53 71 78/.35);color:var(--slate);background:rgb(255 255 255/.35);font-weight:700}
+nav.top .btn.ghost:hover{background:rgb(255 255 255/.6)}
+.auts{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;margin-top:12px}
+.coches{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:0 12px;max-height:220px;overflow-y:auto;border:1px solid var(--rule);border-radius:10px;padding:4px 10px}
+.coches .case{min-height:36px;font-size:15px}

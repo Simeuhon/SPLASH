@@ -30,7 +30,7 @@ export default async req => {
   if (!inv) return json(404, { error: "Invitation introuvable" });
   if (!["demandee", "envoyee"].includes(inv.statut)) return json(409, { error: "Invitation déjà traitée" });
   if (!admin && !["auteur", "ftv"].includes(inv.role)) return json(403, { error: "La prod invite les auteur·es et FTV ; les autres profils passent par un admin" });
-  if (!admin && inv.auteur_id) return json(403, { error: "La signature d'auteur·e se lie par un admin" });
+  if (!admin && inv.auteur_id) return json(403, { error: "Le profil d'auteur·e se lie par un admin" });
 
   // Statut « envoyee » AVANT l'envoi : c'est lui qui donne son profil au compte créé.
   const avant = { statut: inv.statut, traite_par: inv.traite_par, envoyee_le: inv.envoyee_le };
@@ -51,7 +51,7 @@ export default async req => {
     if (p) {
       const { error: e2 } = await sb.from("profils").update({ role: inv.role, actif: true }).eq("id", p.id);
       if (!e2) {
-        if (inv.auteur_id) await sb.from("auteur_membres").upsert({ auteur_id: inv.auteur_id, profil_id: p.id }, { ignoreDuplicates: true });
+        if (inv.auteur_id) await sb.from("auteurs").update({ profil_id: p.id }).eq("id", inv.auteur_id).is("profil_id", null);
         await sb.from("invitations").update({ statut: "acceptee", acceptee_le: new Date().toISOString() }).eq("id", id);
         return json(200, { ok: true, existant: true });
       }

@@ -4,11 +4,11 @@ import { run, today } from "./ui.js";
 // Tout ce que l'utilisateur a le droit de voir est chargé d'un coup (quelques
 // centaines de lignes) ; la base filtre selon le profil (RLS).
 export const S = {
-  me: null, profils: [], auteurs: [], membres: [], rounds: [], episodes: [], envois: [], notes: [], versions: [],
+  me: null, profils: [], auteurs: [], liens: [], rounds: [], episodes: [], envois: [], notes: [], versions: [],
   tournages: [], sessions: [], intervenants: [], sequences: [], elements: [], invitations: [],
 };
 const TABLES = {
-  profils: ["profils", "nom"], auteurs: ["auteurs", "nom"], membres: ["auteur_membres"], rounds: ["rounds", "id"],
+  profils: ["profils", "nom"], auteurs: ["auteurs", "nom"], liens: ["episode_auteurs"], rounds: ["rounds", "id"],
   episodes: ["episodes", "id"], envois: ["envois", "id"], notes: ["notes", "le"], versions: ["versions", "numero"],
   tournages: ["tournages"], sessions: ["sessions_tournage", "date_debut"], intervenants: ["intervenants", "nom"],
   sequences: ["sequences", "numero"], elements: ["elements", "id"], invitations: ["invitations", "id"],
@@ -43,8 +43,12 @@ export const auteurNom = id => S.auteurs.find(a => a.id === id)?.nom || "—";
 export const profilNom = id => S.profils.find(p => p.id === id)?.nom || "";
 export const interv = id => S.intervenants.find(i => i.id === id);
 export const session = id => S.sessions.find(s => s.id === id);
-export const mesSignatures = () => S.membres.filter(m => m.profil_id === S.me?.id).map(m => m.auteur_id);
-export const estMien = e => mesSignatures().some(a => a === e.auteur_id || a === e.qui_retravaille);
+// Auteur·es d'un texte (plusieurs possibles) et profil d'auteur·e lié à mon compte.
+export const auteursDe = e => S.liens.filter(l => l.episode_id === e.id).map(l => S.auteurs.find(a => a.id === l.auteur_id)).filter(Boolean)
+  .sort((a, b) => a.nom.localeCompare(b.nom));
+export const nomsAuteurs = e => auteursDe(e).map(a => a.nom).join(", ") || "—";
+export const monAuteur = () => S.auteurs.find(a => a.profil_id === S.me?.id);
+export const estMien = e => { const m = monAuteur(); return !!m && (auteursDe(e).some(a => a.id === m.id) || e.qui_retravaille === m.id); };
 export const envoisDe = id => S.envois.filter(v => v.episode_id === id).sort((a, b) => a.id - b.id);
 export const dernierEnvoi = id => envoisDe(id).at(-1);
 export const enAttente = e => { const v = dernierEnvoi(e.id); return !!v && !v.decision; };
@@ -73,7 +77,13 @@ export const prochaineVersion = (e, type = "script") =>
 
 // ---------- Écritures ----------
 export const majEpisode = (id, patch, msg) => run(sb.from("episodes").update(patch).eq("id", id), msg);
-export const creerEpisode = row => run(sb.from("episodes").insert(row).select().single(), "Pitch créé");
+export async function creerEpisode(row, auteurs = []) {
+  const e = await run(sb.from("episodes").insert(row).select().single(), "Pitch créé");
+  if (e && auteurs.length) await run(sb.from("episode_auteurs").insert(auteurs.map(auteur_id => ({ episode_id: e.id, auteur_id }))));
+  return e;
+}
+export const attacherAuteur = (episode_id, auteur_id) => run(sb.from("episode_auteurs").insert({ episode_id, auteur_id }), "Auteur·e ajouté·e");
+export const detacherAuteur = (episode_id, auteur_id) => run(sb.from("episode_auteurs").delete().match({ episode_id, auteur_id }), "Auteur·e retiré·e");
 export const proposerPitch = (titre, logline, lien) => run(sb.rpc("proposer_pitch", { p_titre: titre, p_logline: logline, p_lien: lien || null }), "Pitch proposé");
 
 const propre = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\w.-]+/g, "-").slice(-80);
@@ -115,27 +125,30 @@ export const creerElement = row => run(sb.from("elements").insert(row));
 export const supprElement = id => run(sb.from("elements").delete().eq("id", id));
 
 export const majProfil = (id, patch) => run(sb.from("profils").update(patch).eq("id", id), "Profil mis à jour");
-export const lierSignature = (auteur_id, profil_id) => run(sb.from("auteur_membres").insert({ auteur_id, profil_id }), "Signature liée");
-export const delierSignature = (auteur_id, profil_id) => run(sb.from("auteur_membres").delete().match({ auteur_id, profil_id }), "Signature retirée");
-export const creerAuteur = nom => run(sb.from("auteurs").insert({ nom }), "Signature créée");
+export const lierCompte = (auteur_id, profil_id) => run(sb.from("auteurs").update({ profil_id }).eq("id", auteur_id), profil_id ? "Compte lié" : "Compte délié");
+export const creerAuteur = nom => run(sb.from("auteurs").insert({ nom }), "Profil d'auteur·e créé");
+export const renommerAuteur = (id, nom) => run(sb.from("auteurs").update({ nom }).eq("id", id), "Enregistré");
 export const creerIntervenant = row => run(sb.from("intervenants").insert(row), "Ajouté");
 
 // ---------- Invitations ----------
 // Admin : tous profils ; prod : auteur·es et FTV (fonction Netlify « inviter »).
 export const demanderInvitation = row => run(sb.from("invitations").insert({ ...row, demande_par: S.me.id }).select().single()
-  .then(r => r.error?.code === "23505" ? { error: new Error("une invitation est déjà en cours pour cet email") } : r), isProd() ? null : "Demande transmise");
+  .then(r => r.error?.code === "23505" ? { error: new Error("une invitation est déjà en cours pour cet email") } : r));
 export const majInvitation = (id, patch, msg) => run(sb.from("invitations").update(patch).eq("id", id), msg);
-export async function envoyerInvitation(id) {
+async function fonction(nom, corps, okMsg) {
   const { data: { session } } = await sb.auth.getSession();
   return run((async () => {
-    const r = await fetch("/.netlify/functions/inviter", {
-      method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + session?.access_token }, body: JSON.stringify({ id }),
+    const r = await fetch("/.netlify/functions/" + nom, {
+      method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + session?.access_token }, body: JSON.stringify(corps),
     });
     const body = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(body.error || `Erreur ${r.status}`);
     return { data: body };
-  })(), "Invitation envoyée");
+  })(), okMsg);
 }
+export const envoyerInvitation = id => fonction("inviter", { id }, "Invitation envoyée");
+export const prevenirAdmins = id => fonction("demande", { id }, "Demande transmise aux admins");
+export const signaler = corps => fonction("signaler", corps, "Merci, le signalement est parti");
 
 // ---------- Temps réel : on recharge quand quelqu'un d'autre écrit ----------
 export function ecouter(onChange) {

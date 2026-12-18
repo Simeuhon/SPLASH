@@ -1,4 +1,4 @@
-import { S, ep, isProd, isAuteur, isFtv, auteurNom, estMien, tournageEp, session, realDe, monteurDe, deadlineEnCours, transmis, peutDeplacer,
+import { S, ep, isProd, isAuteur, isFtv, auteursDe, nomsAuteurs, estMien, tournageEp, session, realDe, monteurDe, deadlineEnCours, transmis, peutDeplacer,
   flags, majEpisode, creerEpisode, proposerPitch } from "../store.js";
 import { FTV, M4, ETAPE, ETAPES } from "../labels.js";
 import { $, esc, chipT, fd, fdl, days, today, norm } from "../ui.js";
@@ -21,7 +21,7 @@ const garder = (k, v) => localStorage.setItem("splash_" + k, JSON.stringify(v));
 function fiches(page) {
   const q = norm(F.q);
   return S.episodes.filter(e => !e.archive && e.etape !== "monte" && PAGES[page].fn(e)
-    && (F.rd === "" || String(e.round_id) === F.rd) && (!F.au || String(e.auteur_id) === F.au)
+    && (F.rd === "" || String(e.round_id) === F.rd) && (!F.au || auteursDe(e).some(a => String(a.id) === F.au))
     && (!q || norm(e.titre + " " + (e.logline || "") + " " + e.code).includes(q)));
 }
 
@@ -30,7 +30,7 @@ function carte(e) {
   const late = dl && days(today(), dl) < 0;
   return `<article class="kc${late ? " late" : ""}" data-ep="${e.id}" tabindex="0"${peutDeplacer(e) ? ' draggable="true"' : ""}>
     <div class="kt">${esc(e.titre)}</div><div class="kcode">${esc(e.code)}</div>
-    <dl><dt>Auteur·e</dt><dd>${esc(auteurNom(e.auteur_id))}</dd>${real ? `<dt>Réal</dt><dd>${esc(real.nom)}</dd>` : ""}${mont ? `<dt>Montage</dt><dd>${esc(mont.nom)}</dd>` : ""}</dl>
+    <dl><dt>Auteur·e${auteursDe(e).length > 1 ? "s" : ""}</dt><dd title="${esc(nomsAuteurs(e))}">${esc(nomsAuteurs(e))}</dd>${real ? `<dt>Réal</dt><dd>${esc(real.nom)}</dd>` : ""}${mont ? `<dt>Montage</dt><dd>${esc(mont.nom)}</dd>` : ""}</dl>
     <div class="kchips">${isFtv() ? "" : chipT("M4", e.statut_m4, M4)}${chipT("FTV", e.statut_ftv, FTV)}</div>
     ${dl ? `<div class="kdl">${late ? "En retard · " : ""}Deadline ${fd(dl)}</div>` : ""}
     ${ses ? `<div class="kses">Tournage : ${esc(ses.nom)}${t.jour ? " · " + fdl(t.jour) : ""}</div>` : ""}</article>`;
@@ -50,7 +50,7 @@ function mosaique(L) {
 }
 
 function liste(L) {
-  const g = e => ({ auteur: auteurNom(e.auteur_id), real: realDe(e)?.nom || "", mont: monteurDe(e)?.nom || "", deadline: deadlineEnCours(e) || "", etape: ETAPES.indexOf(e.etape) })[F.sk] ?? e[F.sk] ?? "";
+  const g = e => ({ auteur: nomsAuteurs(e), real: realDe(e)?.nom || "", mont: monteurDe(e)?.nom || "", deadline: deadlineEnCours(e) || "", etape: ETAPES.indexOf(e.etape) })[F.sk] ?? e[F.sk] ?? "";
   L = L.slice().sort((a, b) => { const A = g(a), B = g(b); return (A > B ? 1 : A < B ? -1 : 0) * F.sd; });
   const th = (k, t) => `<th data-k="${k}"${F.sk === k ? ` aria-sort="${F.sd > 0 ? "ascending" : "descending"}"` : ""}>${t}</th>`;
   return `<div class="tbl"><table class="stack" id="list"><thead><tr>${th("id", "Code")}${th("titre", "Titre")}${th("etape", "Étape")}${th("auteur", "Auteur·e")}${th("real", "Réal")}${th("mont", "Montage")}
@@ -59,7 +59,7 @@ function liste(L) {
       const t = tournageEp(e.id), ses = t?.session_id && session(t.session_id), dl = deadlineEnCours(e), fl = isProd() ? flags(e) : [];
       return `<tr data-ep="${e.id}" tabindex="0"><td class="id">${esc(e.code)}</td>
         <td><div class="t">${esc(e.titre)}</div>${e.logline ? `<div class="l">${esc(e.logline)}</div>` : ""}${fl.length ? `<div class="flag">⚠ ${esc(fl.join(" · "))}</div>` : ""}</td>
-        <td>${ETAPE[e.etape] || e.etape}</td><td>${esc(auteurNom(e.auteur_id))}</td><td>${esc(realDe(e)?.nom || "")}</td><td>${esc(monteurDe(e)?.nom || "")}</td>
+        <td>${ETAPE[e.etape] || e.etape}</td><td>${esc(nomsAuteurs(e))}</td><td>${esc(realDe(e)?.nom || "")}</td><td>${esc(monteurDe(e)?.nom || "")}</td>
         ${isFtv() ? "" : `<td>${chipT("M4", e.statut_m4, M4)}</td>`}<td>${chipT("FTV", e.statut_ftv, FTV)}</td>
         <td${dl && days(today(), dl) < 0 ? ' class="flag"' : ""}>${dl ? fd(dl) : ""}</td><td>${ses ? esc(ses.nom) + (t.jour ? "<br>" + fdl(t.jour) : "") : ""}</td></tr>`;
     }).join("") || `<tr><td colspan="10" style="padding:24px;color:var(--mute)">Aucune fiche pour ces filtres.</td></tr>`}</tbody></table></div>`;
@@ -70,7 +70,7 @@ export function pageScripts(page) {
   const rendre = el => {
     const vue = memo("vue_" + page, P.vues[0]), cachees = memo("cols_" + page, []);
     const L = fiches(page);
-    const AU = S.auteurs.filter(a => S.episodes.some(e => e.auteur_id === a.id && P.fn(e)));
+    const AU = S.auteurs.filter(a => S.liens.some(l => l.auteur_id === a.id && P.fn(ep(l.episode_id) || {})));
     const peutCreer = (page === "scripts" && !isFtv()) || page === "mes";
     el.innerHTML = `<header><h1>${P.titre}<small>${P.sous()}</small></h1>
       <div class="tools"><input type="search" id="q" placeholder="Chercher un titre, une logline…" aria-label="Rechercher" value="${esc(F.q)}">
@@ -141,7 +141,7 @@ function nouveauPitch() {
   const d = $("dlg");
   d.innerHTML = `<form id="nf"><h2>Nouveau pitch</h2>
     <label class="lab" for="nT">Titre</label><input type="text" id="nT" required>
-    ${isProd() ? `<label class="lab" for="nA">Auteur·e</label><select id="nA">${S.auteurs.map(a => `<option value="${a.id}">${esc(a.nom)}</option>`).join("")}</select>
+    ${isProd() ? `<span class="lab">Auteur·es</span><div class="coches">${S.auteurs.map(a => `<label class="case"><input type="checkbox" name="nA" value="${a.id}"> ${esc(a.nom)}</label>`).join("")}</div>
       <label class="lab" for="nR">Round</label><select id="nR">${S.rounds.map(r => `<option value="${r.id}"${r.id === Math.max(...S.rounds.map(x => x.id)) ? " selected" : ""}>${esc(r.nom)}</option>`).join("")}</select>` : ""}
     <label class="lab" for="nL">Résumé</label><textarea id="nL" rows="3" class="resume"></textarea>
     <label class="lab" for="nU">Lien vers le pitch (Google Doc)</label><input type="url" id="nU" placeholder="https://docs.google.com/…">
@@ -152,7 +152,8 @@ function nouveauPitch() {
     ev.preventDefault();
     const titre = $("nT").value.trim().toUpperCase(), logline = $("nL").value.trim(), lien = $("nU").value.trim();
     let id;
-    if (isProd()) id = (await creerEpisode({ titre, logline, lien_pitch: lien || null, auteur_id: +$("nA").value, round_id: +$("nR").value, etape: "pitch" }))?.id;
+    const aut = [...document.querySelectorAll('input[name="nA"]:checked')].map(c => +c.value);
+    if (isProd()) id = (await creerEpisode({ titre, logline, lien_pitch: lien || null, auteur_id: aut[0] || null, round_id: +$("nR").value, etape: "pitch" }, aut))?.id;
     else id = await proposerPitch(titre, logline, lien);
     if (!id) return;
     d.close(); await app.refresh(); app.openFiche(id);

@@ -8,7 +8,8 @@ import { LOGO_LIGNE } from "./logo.js";
 import { ROLE } from "./labels.js";
 import { accueil } from "./views/accueil.js";
 import { pageScripts } from "./views/scripts.js";
-import { equipe } from "./views/equipe.js";
+import { equipe, fenetreInvitation } from "./views/equipe.js";
+import { signaler } from "./store.js";
 import { fiche, fermerFiche, ficheOuverte } from "./views/fiche.js";
 
 const PROD = [["accueil", "Accueil"], ["scripts", "Scripts"], ["ftv", "FTV"], ["planning", "Planning"], ["depouillement", "Dépouillement"], ["equipe", "Équipe"]];
@@ -41,9 +42,12 @@ function shell() {
   $("app").innerHTML = `<nav class="top"><div class="wrap">
       <a class="brand" href="#accueil" aria-label="Splash, accueil">${LOGO_LIGNE}</a>
       <div class="tabs">${TABS[role()].map(([k, t]) => `<a href="#${k}"${k === v ? ' aria-current="page"' : ""}>${t}${k === "equipe" ? `<span class="badge" id="bdg"></span>` : ""}</a>`).join("")}</div>
+      <span class="acts">${["auteur", "ftv"].includes(role()) ? `<button class="btn ghost mini" id="dInv">Demander une invitation</button>` : ""}<button class="btn ghost mini" id="sig">Signaler un problème</button></span>
       <span class="me"><span class="live" title="Mises à jour en direct"></span><span class="av">${esc(ini)}</span>${esc(S.me.nom)} · ${ROLE[role()]}<button id="out">Déconnexion</button></span>
     </div></nav><div class="wrap" id="view"></div>`;
   $("out").onclick = async () => { await deconnecter(); location.hash = ""; location.reload(); };
+  $("sig").onclick = fenetreSignalement;
+  if ($("dInv")) $("dInv").onclick = fenetreInvitation;
   render();
 }
 
@@ -57,6 +61,29 @@ function render() {
   if (ficheOuverte()) fiche(ficheOuverte(), true);
   const bdg = $("bdg"), n = role() === "admin" || role() === "prod" ? S.invitations.filter(i => i.statut === "demandee" && (role() === "admin" || ["auteur", "ftv"].includes(i.role))).length : 0;
   if (bdg) { bdg.textContent = n || ""; bdg.title = n ? `${n} demande${n > 1 ? "s" : ""} d'invitation` : ""; }
+}
+
+// « Signaler un problème » : titre, description, fichier ; l'heure, la page et la personne sont ajoutées par le serveur.
+function fenetreSignalement() {
+  const d = $("dlg");
+  d.innerHTML = `<form id="sf"><h2>Signaler un problème</h2>
+    <p class="hint">Ton message part à l'équipe Splash avec ton nom, l'heure et la page où tu es.</p>
+    <label class="lab" for="sT">Titre</label><input type="text" id="sT" required maxlength="200" style="width:100%" placeholder="Ex. : impossible d'ajouter un commentaire">
+    <label class="lab" for="sD">Description</label><textarea id="sD" rows="6" class="resume" placeholder="Ce que tu faisais, ce qui s'est passé, ce que tu attendais"></textarea>
+    <label class="lab" for="sF">Fichier <span class="hint">(facultatif, 4 Mo maximum : capture d'écran, PDF…)</span></label><input type="file" id="sF">
+    <div class="row" style="justify-content:flex-end;margin-top:16px"><button type="button" class="btn ghost" id="sC">Annuler</button><button class="btn" id="sB">Envoyer</button></div></form>`;
+  d.showModal();
+  $("sC").onclick = () => d.close();
+  $("sf").onsubmit = async ev => {
+    ev.preventDefault();
+    const f = $("sF").files[0];
+    if (f && f.size > 4 * 1024 * 1024) return toast("Fichier trop lourd : 4 Mo maximum.", true);
+    $("sB").disabled = true; $("sB").textContent = "Envoi…";
+    const fichier = f ? { nom: f.name, type: f.type, base64: await new Promise((ok, ko) => {
+      const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1]); r.onerror = ko; r.readAsDataURL(f); }) } : null;
+    const r = await signaler({ titre: $("sT").value.trim(), description: $("sD").value.trim(), page: location.href, navigateur: navigator.userAgent, fichier });
+    if (r) d.close(); else { $("sB").disabled = false; $("sB").textContent = "Envoyer"; }
+  };
 }
 
 app.rerender = render;

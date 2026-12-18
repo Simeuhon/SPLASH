@@ -1,5 +1,5 @@
 import {
-  S, ep, isProd, isAuteur, isFtv, auteurNom, profilNom, estMien, envoisDe, enAttente, dernierEnvoi, versionsDe, notesDe,
+  S, ep, isProd, isAuteur, isFtv, auteurNom, auteursDe, nomsAuteurs, attacherAuteur, detacherAuteur, profilNom, estMien, envoisDe, enAttente, dernierEnvoi, versionsDe, notesDe,
   session, interv, flags, prochaineVersion, majEpisode, deposer, ouvrirVersion, envoyer, decider, ajouterNote,
   historique, programmer, realDe, deadlineEnCours,
 } from "../store.js";
@@ -33,13 +33,15 @@ export async function fiche(id, keepScroll) {
 
   dr.innerHTML = `<div class="top"><span>${esc(e.code)} · ${ETAPE[e.etape]} · ${esc(S.rounds.find(r => r.id === e.round_id)?.nom || "")}</span><button class="x" id="dx" aria-label="Fermer">×</button></div>
   ${isProd() ? `<input type="text" id="fT" value="${esc(e.titre)}" aria-label="Titre" style="width:100%;font-size:22px;font-weight:700;margin:6px 0">` : `<h2>${esc(e.titre)}</h2>`}
-  <div class="meta">${esc(auteurNom(e.auteur_id))}${e.qui_retravaille && e.qui_retravaille !== e.auteur_id ? " · retravaillé par " + esc(auteurNom(e.qui_retravaille)) : ""}</div>
+  <div class="meta">${isProd() ? "" : esc(nomsAuteurs(e))}${e.qui_retravaille && !auteursDe(e).some(a => a.id === e.qui_retravaille) ? " · retravaillé par " + esc(auteurNom(e.qui_retravaille)) : ""}</div>
   <span class="lab">Résumé</span>
   ${peutLiens ? `<textarea id="fL" rows="6" class="resume" aria-label="Résumé" placeholder="Résumé du script">${esc(e.logline || "")}</textarea>` : `<p class="resume-lu">${e.logline ? esc(e.logline) : `<span class="hint">Pas de résumé.</span>`}</p>`}
   ${(isProd() ? flags(e) : []).map(f => `<div class="warn">⚠ ${esc(f)}</div>`).join("")}
   ${isFtv() && enAttente(e) ? `<div class="info">M4 attend votre retour${last.version_id ? " sur la V" + (V.find(v => v.id === last.version_id)?.numero || "") : ""}${last.envoye_le ? ", envoyée le " + fd(last.envoye_le) : ""}.</div>` : ""}
-  ${isAuteur() && !estMien(e) ? `<div class="info">Fiche d'une autre signature : lecture seule.</div>` : ""}
+  ${isAuteur() && !estMien(e) ? `<div class="info">Tu n'es pas auteur·e de ce texte : lecture seule.</div>` : ""}
 
+  ${isProd() ? `<div class="auts"><span class="lab" style="margin:0">Auteur·es</span>${auteursDe(e).map(a => `<span class="tagx">${esc(a.nom)}<button class="x-del" data-det="${a.id}" aria-label="Retirer ${esc(a.nom)}">×</button></span>`).join("") || `<span class="flag">Aucun·e</span>`}
+    <select id="fAj" aria-label="Ajouter un·e auteur·e" style="max-width:14em;min-height:36px"><option value="">+ ajouter…</option>${S.auteurs.filter(a => !auteursDe(e).some(x => x.id === a.id)).map(a => `<option value="${a.id}">${esc(a.nom)}</option>`).join("")}</select></div>` : ""}
   <div class="sec"><h3>Statuts ${isProd() ? "" : isFtv() ? "<small>votre décision</small>" : "<small>modifiables par la prod</small>"}</h3>
     ${isFtv() ? "" : `<span class="lab">M4</span>${seg("statut_m4", M4, e.statut_m4, isProd())}`}
     <span class="lab">FTV</span>${isFtv() ? seg("ftv_dec", Object.fromEntries(FTV_DECISIONS.map(k => [k, FTV[k]])), e.statut_ftv, !!last)
@@ -50,7 +52,7 @@ export async function fiche(id, keepScroll) {
       <div><label class="lab" for="fD">Deadline · étape ${ETAPE[e.etape] || ""}</label><input type="date" id="fD" value="${deadlineEnCours(e) || ""}" style="width:100%"></div>
       <div><label class="lab" for="fRe">Réal</label><select id="fRe" style="width:100%"><option value="">${T?.session_id && session(T.session_id)?.realisateur_id ? "Celui de la session (" + esc(interv(session(T.session_id).realisateur_id)?.nom) + ")" : "À définir"}</option>${reals.map(r => `<option value="${r.id}"${T?.realisateur_id === r.id ? " selected" : ""}>${esc(r.nom)}</option>`).join("")}</select></div>
       <div><label class="lab" for="fM">Monteur·se</label><select id="fM" style="width:100%"><option value="">À définir</option>${monteurs.map(r => `<option value="${r.id}"${e.monteur_id === r.id ? " selected" : ""}>${esc(r.nom)}</option>`).join("")}</select></div>
-      <div><label class="lab" for="fA">Signature</label><select id="fA" style="width:100%">${S.auteurs.map(a => `<option value="${a.id}"${a.id === e.auteur_id ? " selected" : ""}>${esc(a.nom)}</option>`).join("")}</select></div>
+
       <div><label class="lab" for="fR">Round</label><select id="fR" style="width:100%">${S.rounds.map(r => `<option value="${r.id}"${r.id === e.round_id ? " selected" : ""}>${esc(r.nom)}</option>`).join("")}</select></div></div>` : ""}
     ${!isProd() && (realDe(e) || interv(e.monteur_id) || deadlineEnCours(e)) ? `<p class="ro">${[realDe(e) && "Réal : " + esc(realDe(e).nom), interv(e.monteur_id) && "Montage : " + esc(interv(e.monteur_id).nom), deadlineEnCours(e) && "Deadline : " + fd(deadlineEnCours(e))].filter(Boolean).join(" · ")}</p>` : ""}
   </div>
@@ -108,6 +110,7 @@ export async function fiche(id, keepScroll) {
   dr.onclick = async ev => {
     const t = ev.target;
     if (t.id === "dx") return fermerFiche();
+    if (t.dataset.det) { t.disabled = true; return done(await detacherAuteur(id, +t.dataset.det)); }
     const b = t.closest("[data-seg] button");
     if (b && !b.disabled) {
       const k = b.parentElement.dataset.seg;
@@ -125,7 +128,8 @@ export async function fiche(id, keepScroll) {
     const t = ev.target;
     const champs = { fT: "titre", fL: "logline", fLP: "lien_pitch", fLG: "lien_gdoc", fE: "etape" };
     if (champs[t.id]) { const v = t.value.trim(); return done(await majEpisode(id, { [champs[t.id]]: t.id === "fT" ? v.toUpperCase() : v || null }, "Enregistré")); }
-    if (t.id === "fQ" || t.id === "fA" || t.id === "fR") return done(await majEpisode(id, { [{ fQ: "qui_retravaille", fA: "auteur_id", fR: "round_id" }[t.id]]: t.value ? +t.value : null }, "Enregistré"));
+    if (t.id === "fQ" || t.id === "fR") return done(await majEpisode(id, { [{ fQ: "qui_retravaille", fR: "round_id" }[t.id]]: t.value ? +t.value : null }, "Enregistré"));
+    if (t.id === "fAj" && t.value) return done(await attacherAuteur(id, +t.value));
     if (t.id === "tS") return done(await programmer(id, { session_id: t.value ? +t.value : null }));
     if (t.id === "tJ") return done(await programmer(id, { jour: t.value || null }));
     if (t.id === "fRe") return done(await programmer(id, { realisateur_id: t.value ? +t.value : null }));

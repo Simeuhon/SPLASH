@@ -31,11 +31,14 @@ Pour l'application, je recommande Next.js ou SvelteKit avec `@supabase/supabase-
 | Envoyer à FTV | oui | non | — |
 | Proposer un pitch | oui | oui (signé automatiquement) | non |
 | Inviter, activer, désactiver | auteur·es et FTV | non | non |
-| Profils, signatures, comptes prod / admin | admin seulement | non | non |
+| Profils, lien compte ↔ profil d'auteur·e, comptes prod / admin | admin seulement | non | non |
+| Auteur·es d'un texte (un ou plusieurs) | ajoute et retire dans la fiche | lit | lit |
+| Demander une invitation | page Équipe (prod → mail aux admins) | bouton en haut | bouton en haut |
+| Signaler un problème | oui | oui | oui |
 
 \* Planning et Dépouillement : pages à venir.
 
-L'admin a tout ce que la prod a, plus : inviter tous les profils, changer le profil d'un compte (y compris nommer d'autres admins), lier les signatures d'auteur·e, activer ou désactiver les comptes prod et admin. Il reste toujours au moins un admin actif, et un compte marqué « protégé » ne change jamais depuis le site.
+L'admin a tout ce que la prod a, plus : inviter tous les profils, changer le profil d'un compte (y compris nommer d'autres admins), lier un compte à un profil d'auteur·e, activer ou désactiver les comptes prod et admin. Il reste toujours au moins un admin actif, et un compte marqué « protégé » ne change jamais depuis le site.
 
 Étapes d'une fiche : Idée → Pitch → Script → À tourner → Montage → Diffusé. La deadline posée dans une fiche vaut pour l'étape en cours ; elle disparaît des cartes quand la fiche change d'étape.
 
@@ -84,10 +87,14 @@ Ces droits sont appliqués **dans la base** par des règles de sécurité par li
    - `VITE_SUPABASE_URL` = `https://sciepkkguaorvqifclot.supabase.co`
    - `VITE_SUPABASE_PUBLISHABLE_KEY` = la clé `sb_publishable_…`
    - `SUPABASE_SECRET_KEY` = la clé `sb_secret_…` (sans préfixe `VITE_` : elle reste côté serveur, jamais dans le site)
+   - `SMTP_USER` = le compte Gmail d'envoi, `SMTP_PASS` = son mot de passe d'application (le même que dans Supabase)
+   - `MAIL_FROM` = l'expéditeur affiché, par exemple `Splash <splash@…>` (alias du compte)
+   - `SIGNALEMENT_A` = l'adresse qui reçoit les « Signaler un problème »
 3. *Deploys → Trigger deploy*. Chaque modification poussée sur GitHub republie le site.
 
 ### 3. Comptes
-- **Inviter** : onglet **Équipe** → email, profil, signature d'auteur·e → **Envoyer l'invitation**. Tout le monde peut *demander* une invitation (onglet Équipe ou Inviter) ; seuls les admins l'envoient, la refusent ou l'annulent.
+- **Inviter** : onglet **Équipe** → email, profil (et profil d'auteur·e pour un admin) → **Envoyer l'invitation**. La prod envoie celles des auteur·es et de FTV ; le reste, et les demandes des auteur·es et de FTV (bouton « Demander une invitation »), part en mail aux admins.
+- **Auteur·es** : une fiche peut en avoir plusieurs (fiche → « + ajouter… »). Un profil d'auteur·e lié à un compte retrouve ses textes dans « Mes scripts ».
 - **La personne invitée** reçoit un mail, indique son prénom, son nom et choisit son mot de passe : elle arrive directement sur le site, avec son profil.
 - **Connexion** : email + mot de passe. Case « Rester connecté·e » cochée : 10 jours sur cet appareil, puis le mot de passe est redemandé. Non cochée : la session s’arrête à la fermeture de Splash (dernier onglet ou navigateur fermé). Lien « Mot de passe oublié » sur la page de connexion.
 

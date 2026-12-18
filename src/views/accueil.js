@@ -1,4 +1,4 @@
-import { S, isProd, isAuteur, isFtv, auteurNom, estMien, enAttente, dernierEnvoi, tournageDe, flags, deadlineEnCours } from "../store.js";
+import { S, isProd, isAuteur, isFtv, auteurNom, nomsAuteurs, estMien, enAttente, dernierEnvoi, tournageDe, flags, deadlineEnCours } from "../store.js";
 import { FTV, ETAPE, ETAPES, BAR } from "../labels.js";
 import { esc, fd, days, today } from "../ui.js";
 import { app } from "../app.js";
@@ -34,7 +34,7 @@ function carte(e, k) {
   if (k === "ret" && isProd()) s = `<span class="who">${e.qui_retravaille ? "→ " + esc(auteurNom(e.qui_retravaille)) : "Personne n'est assigné"}</span>`;
   if (k === "lec") s = `<span class="who">${v?.envoye_le ? "depuis " + days(v.envoye_le) + " j" : "date d'envoi inconnue"}</span>`;
   if (k === "cor") s = `<span class="who">${esc(flags(e)[0])}</span>`;
-  return `<button class="card" data-ep="${e.id}"><div class="t">${esc(e.titre)}</div><div class="s"><span>${esc(e.code)}</span><span>${esc(auteurNom(e.auteur_id))}</span>${s}</div></button>`;
+  return `<button class="card" data-ep="${e.id}"><div class="t">${esc(e.titre)}</div><div class="s"><span>${esc(e.code)}</span><span>${esc(nomsAuteurs(e))}</span>${s}</div></button>`;
 }
 
 function aTraiter() {
