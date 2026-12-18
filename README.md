@@ -72,7 +72,7 @@ Ces droits sont appliqués **dans la base** par des règles de sécurité par li
 6. *Authentication → Emails → Templates* (textes prêts dans `supabase/templates/`, objet indiqué en tête de chaque fichier) :
    - **Invite user** : le lien doit pointer vers `{{ .SiteURL }}/?token_hash={{ .TokenHash }}&type=invite`
    - **Reset password** : `{{ .SiteURL }}/?token_hash={{ .TokenHash }}&type=recovery`
-7. Premier admin, dans *SQL Editor*, une fois son compte créé :
+7. Premier admin, dans *SQL Editor*, une fois son compte créé (puis `set protege = true` pour verrouiller ce compte) :
    `update public.profils set role = 'admin', actif = true where email = 'ton.email@exemple.fr';`
 
 ### 2. Netlify

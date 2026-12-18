@@ -51,10 +51,10 @@ export function equipe(el) {
   const att = S.profils.filter(p => !p.actif), act = S.profils.filter(p => p.actif);
   const sig = p => S.membres.filter(m => m.profil_id === p.id).map(m => S.auteurs.find(a => a.id === m.auteur_id)).filter(Boolean);
   const ligne = p => `<tr><td><input type="text" value="${esc(p.nom)}" data-nom="${p.id}" aria-label="Nom"><br><span class="hint">${esc(p.email || "")}</span></td>
-    <td>${isAdmin() ? `<select data-role="${p.id}" aria-label="Profil">${Object.entries(ROLE).map(([k, t]) => `<option value="${k}"${k === p.role ? " selected" : ""}>${t}</option>`).join("")}</select>` : esc(ROLE[p.role] || p.role)}</td>
+    <td>${isAdmin() && !p.protege ? `<select data-role="${p.id}" aria-label="Profil">${Object.entries(ROLE).map(([k, t]) => `<option value="${k}"${k === p.role ? " selected" : ""}>${t}</option>`).join("")}</select>` : esc(ROLE[p.role] || p.role) + (p.protege ? ` <span class="hint" title="Profil et accès verrouillés">🔒</span>` : "")}</td>
     <td>${sig(p).map(a => `<span class="tagx">${esc(a.nom)}<button class="x-del" data-unl="${a.id}" data-p="${p.id}" aria-label="Retirer">×</button></span>`).join("")}
       <select data-lier="${p.id}" aria-label="Lier une signature" style="max-width:12em"><option value="">+ signature…</option>${S.auteurs.filter(a => !sig(p).includes(a)).map(a => `<option value="${a.id}">${esc(a.nom)}</option>`).join("")}</select></td>
-    <td>${p.id === S.me.id ? `<span class="hint">toi</span>` : isAdmin() ? `<button class="btn ${p.actif ? "ghost" : ""} mini" data-actif="${p.id}" data-v="${p.actif ? "" : "1"}">${p.actif ? "Désactiver" : "Activer"}</button>` : `<span class="hint">${p.actif ? "Actif" : "Inactif"}</span>`}</td></tr>`;
+    <td>${p.id === S.me.id ? `<span class="hint">toi</span>` : p.protege ? `<span class="hint">Protégé</span>` : isAdmin() ? `<button class="btn ${p.actif ? "ghost" : ""} mini" data-actif="${p.id}" data-v="${p.actif ? "" : "1"}">${p.actif ? "Désactiver" : "Activer"}</button>` : `<span class="hint">${p.actif ? "Actif" : "Inactif"}</span>`}</td></tr>`;
 
   el.innerHTML = `<header><h1>Équipe<small>Qui a accès, avec quel profil. ${isAdmin() ? "Les admins invitent et gèrent les accès." : "Les profils et les accès sont gérés par les admins."}</small></h1></header>
     <div class="grid2" style="margin:24px 0">${formInvitation()}${listeInvitations()}</div>

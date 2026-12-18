@@ -17,8 +17,11 @@ export default async req => {
   if (!jwt) return json(401, { error: "Connexion requise" });
   const { data: u, error: eu } = await sb.auth.getUser(jwt);
   if (eu || !u?.user) return json(401, { error: "Session invalide, reconnecte-toi" });
-  const { data: moi } = await sb.from("profils").select("role, actif").eq("id", u.user.id).maybeSingle();
-  if (!moi?.actif || moi.role !== "admin") return json(403, { error: "Réservé aux admins" });
+  const { data: moi, error: ep } = await sb.from("profils").select("role, actif").eq("id", u.user.id).maybeSingle();
+  // Erreur de lecture = souci de configuration (clé ou droits), pas de profil.
+  if (ep) return json(500, { error: "Lecture du profil impossible (" + ep.message + "). Vérifie que SUPABASE_SECRET_KEY est bien la clé sb_secret_… et que la migration 20261219000000 est passée." });
+  if (!moi) return json(500, { error: "Profil introuvable avec la clé du serveur. Vérifie que SUPABASE_SECRET_KEY est la clé sb_secret_… (pas la clé publique)." });
+  if (!moi.actif || moi.role !== "admin") return json(403, { error: "Réservé aux admins" });
 
   let id;
   try { id = Number((await req.json())?.id); } catch { return json(400, { error: "Requête invalide" }); }
