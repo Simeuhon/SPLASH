@@ -3,6 +3,7 @@ import { S, ep, isProd, isAuteur, isFtv, auteursDe, nomsAuteurs, estMien, tourna
 import { FTV, M4, ETAPE, ETAPES } from "../labels.js";
 import { $, esc, chipT, fd, fdl, days, today, norm } from "../ui.js";
 import { app } from "../app.js";
+import { fenetreExport } from "../export.js";
 
 // Trois pages partagent cette vue :
 //   scripts : toutes les fiches, en colonnes par étape ou en liste
@@ -15,8 +16,8 @@ const PAGES = {
 };
 const NOM_VUE = { colonnes: "Colonnes", liste: "Liste", mosaique: "Mosaïque" };
 const F = { q: "", rd: "", au: "", sk: "id", sd: 1 };
-const memo = (k, def) => { try { return JSON.parse(localStorage.getItem("splash_" + k)) ?? def; } catch { return def; } };
-const garder = (k, v) => localStorage.setItem("splash_" + k, JSON.stringify(v));
+export const memo = (k, def) => { try { return JSON.parse(localStorage.getItem("splash_" + k)) ?? def; } catch { return def; } };
+export const garder = (k, v) => localStorage.setItem("splash_" + k, JSON.stringify(v));
 
 function fiches(page) {
   const q = norm(F.q);
@@ -36,7 +37,7 @@ function carte(e) {
     ${ses ? `<div class="kses">Tournage : ${esc(ses.nom)}${t.jour ? " · " + fdl(t.jour) : ""}</div>` : ""}</article>`;
 }
 
-function colonnes(page, L) {
+export function colonnes(page, L) {
   const cachees = memo("cols_" + page, []);
   return `<div class="kb">${ETAPES.filter(k => !cachees.includes(k)).map(k => {
     const C = L.filter(e => e.etape === k);
@@ -74,7 +75,7 @@ export function pageScripts(page) {
     const peutCreer = (page === "scripts" && !isFtv()) || page === "mes";
     el.innerHTML = `<header><h1>${P.titre}<small>${P.sous()}</small></h1>
       <div class="tools"><input type="search" id="q" placeholder="Chercher un titre, une logline…" aria-label="Rechercher" value="${esc(F.q)}">
-      ${peutCreer ? `<button class="btn" id="add">+ Nouveau pitch</button>` : ""}</div></header>
+      <button class="btn ghost" id="xp">Exporter</button>${peutCreer ? `<button class="btn" id="add">+ Nouveau pitch</button>` : ""}</div></header>
       <div class="filters">
         <div class="seg" role="group" aria-label="Affichage">${P.vues.map(v => `<button data-vue="${v}" aria-pressed="${v === vue}">${NOM_VUE[v]}</button>`).join("")}</div>
         <select id="fRd" aria-label="Round"><option value="">Tous les rounds</option>${S.rounds.map(r => `<option value="${r.id}"${String(r.id) === F.rd ? " selected" : ""}>${esc(r.nom)}</option>`).join("")}</select>
@@ -96,6 +97,7 @@ export function pageScripts(page) {
       const th = t.closest("#list th[data-k]"); if (th) { F.sd = F.sk === th.dataset.k ? -F.sd : 1; F.sk = th.dataset.k; return rendre(el); }
       const c = t.closest("[data-ep]"); if (c) return app.openFiche(+c.dataset.ep);
       if (t.id === "add") nouveauPitch();
+      if (t.id === "xp") fenetreExport({ par: "round", val: F.rd || S.rounds.at(-1)?.id, quoi: page === "ftv" ? "script" : "pitch" });
     };
     el.onkeydown = ev => { if (ev.key === "Enter" && ev.target.dataset?.ep) app.openFiche(+ev.target.dataset.ep); };
     glisser(el);
@@ -103,7 +105,7 @@ export function pageScripts(page) {
 }
 
 // Glisser-déposer d'une colonne à l'autre = changement d'étape.
-function glisser(el) {
+export function glisser(el) {
   let id = null;
   el.ondragstart = ev => {
     const c = ev.target.closest?.(".kc[draggable]"); if (!c) return;

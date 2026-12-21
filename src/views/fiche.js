@@ -34,6 +34,8 @@ export async function fiche(id, keepScroll) {
   dr.innerHTML = `<div class="top"><span>${esc(e.code)} · ${ETAPE[e.etape]} · ${esc(S.rounds.find(r => r.id === e.round_id)?.nom || "")}</span><button class="x" id="dx" aria-label="Fermer">×</button></div>
   ${isProd() ? `<input type="text" id="fT" value="${esc(e.titre)}" aria-label="Titre" style="width:100%;font-size:22px;font-weight:700;margin:6px 0">` : `<h2>${esc(e.titre)}</h2>`}
   <div class="meta">${isProd() ? "" : esc(nomsAuteurs(e))}${e.qui_retravaille && !auteursDe(e).some(a => a.id === e.qui_retravaille) ? " · retravaillé par " + esc(auteurNom(e.qui_retravaille)) : ""}</div>
+  <span class="lab">Pitch${e.lien_pitch ? ` <a class="hint" href="${esc(e.lien_pitch)}" target="_blank" rel="noopener">doc des pitchs ↗</a>` : ""}</span>
+  ${peutLiens ? `<textarea id="fPi" rows="4" class="resume" aria-label="Pitch" placeholder="Le pitch tel que présenté (quelques lignes)">${esc(e.pitch || "")}</textarea>` : `<p class="resume-lu">${e.pitch ? esc(e.pitch) : `<span class="hint">Pas de pitch saisi.</span>`}</p>`}
   <span class="lab">Résumé</span>
   ${peutLiens ? `<textarea id="fL" rows="6" class="resume" aria-label="Résumé" placeholder="Résumé du script">${esc(e.logline || "")}</textarea>` : `<p class="resume-lu">${e.logline ? esc(e.logline) : `<span class="hint">Pas de résumé.</span>`}</p>`}
   ${(isProd() ? flags(e) : []).map(f => `<div class="warn">⚠ ${esc(f)}</div>`).join("")}
@@ -129,7 +131,7 @@ export async function fiche(id, keepScroll) {
   };
   dr.onchange = async ev => {
     const t = ev.target;
-    const champs = { fT: "titre", fL: "logline", fLP: "lien_pitch", fLG: "lien_gdoc", fE: "etape" };
+    const champs = { fT: "titre", fPi: "pitch", fL: "logline", fLP: "lien_pitch", fLG: "lien_gdoc", fE: "etape" };
     if (champs[t.id]) { const v = t.value.trim(); return done(await majEpisode(id, { [champs[t.id]]: t.id === "fT" ? v.toUpperCase() : v || null }, "Enregistré")); }
     if (t.id === "fQ" || t.id === "fR") return done(await majEpisode(id, { [{ fQ: "qui_retravaille", fR: "round_id" }[t.id]]: t.value ? +t.value : null }, "Enregistré"));
     if (t.id === "fAj" && t.value) return done(await attacherAuteur(id, +t.value));

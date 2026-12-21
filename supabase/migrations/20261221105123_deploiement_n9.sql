@@ -4,6 +4,9 @@
 --   Chaque document a des versions numérotées et horodatées (table documents).
 -- =====================================================================
 
+-- ---------- Pitch sur la fiche (en plus du résumé) ----------
+alter table public.episodes add column if not exists pitch text;
+
 -- ---------- Dépouillement ----------
 -- Catégories d'éléments ajoutées (non utilisées dans cette requête : sans risque dans une transaction).
 alter type public.categorie_element add value if not exists 'silhouette';
@@ -66,16 +69,11 @@ create table if not exists public.equipe_tech (
   email      text,
   ordre      int not null default 0
 );
--- Ce qui ne se déduit pas du PDT : note, rendez-vous, convocations, notes par poste.
+-- La feuille est générée depuis le PDT et le dépouillement ; tout y reste modifiable.
+-- contenu = { cellules: { clé: texte }, masques: { clé: true }, ajouts: { bloc: [id…] }, blocs: [{ id }] }
 create table if not exists public.fds (
-  jour_id        bigint primary key references public.jours_tournage (id) on delete cascade,
-  note_equipe    text,
-  loges          text,
-  vehicules      text,
-  meteo          text,
-  convocations   jsonb not null default '{}',   -- { "REGIE": "8:00", "IMAGE": "8:30" }
-  comediens      jsonb not null default '{}',   -- { "Camille Lavabre": { "pickup": "7:30", "hmc": "8:30", "pat": "9:30" } }
-  notes_postes   jsonb not null default '{}'    -- { "DECO": "…" } (sinon reprises du dépouillement)
+  jour_id  bigint primary key references public.jours_tournage (id) on delete cascade,
+  contenu  jsonb not null default '{}'
 );
 
 -- ---------- Versions des documents ----------

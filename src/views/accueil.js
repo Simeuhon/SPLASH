@@ -2,6 +2,7 @@ import { S, isProd, isAuteur, isFtv, auteurNom, nomsAuteurs, estMien, enAttente,
 import { FTV, ETAPE, ETAPES, BAR } from "../labels.js";
 import { esc, fd, days, today } from "../ui.js";
 import { app } from "../app.js";
+import { colonnes, glisser, memo, garder } from "./scripts.js";
 
 const ouvert = {};
 const visibles = () => S.episodes.filter(e => !e.archive && e.etape !== "monte");
@@ -75,10 +76,16 @@ export function accueil(el) {
   const prenom = (S.me.nom || "").split(/\s+/)[0];
   el.innerHTML = `<header><h1>${esc(jour.charAt(0).toUpperCase() + jour.slice(1))}<small>Bonjour ${esc(prenom)} 👋</small></h1></header>
     <h2>À traiter</h2><div class="board">${aTraiter()}</div>
+    <h2>Par étape<small class="hint" style="font-weight:400;margin-left:10px">${isFtv() ? "" : "Glisse une fiche d'une colonne à l'autre pour changer son étape."}</small></h2>
+    ${memo("cols_accueil", []).length ? `<div class="filters"><span class="hint" style="margin:0">Colonnes masquées :</span>${memo("cols_accueil", []).map(k => `<button class="btn ghost mini" data-show="${k}">+ ${ETAPE[k]}</button>`).join("")}</div>` : ""}
+    ${colonnes("accueil", visibles().filter(e => !isAuteur() || estMien(e)))}
     <h2>Avancement</h2>${stats()}<div style="height:48px"></div>`;
   el.onclick = e => {
     const c = e.target.closest("[data-ep]"); if (c) return app.openFiche(+c.dataset.ep);
     const m = e.target.closest("[data-more]"); if (m) { ouvert[m.dataset.more] = !ouvert[m.dataset.more]; accueil(el); }
+    const h = e.target.closest("[data-hide]"); if (h) { garder("cols_accueil", [...memo("cols_accueil", []), h.dataset.hide]); return accueil(el); }
+    const s = e.target.closest("[data-show]"); if (s) { garder("cols_accueil", memo("cols_accueil", []).filter(k => k !== s.dataset.show)); return accueil(el); }
   };
   el.onkeydown = null;
+  glisser(el);
 }

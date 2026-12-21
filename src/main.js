@@ -14,7 +14,7 @@ import { fiche, fermerFiche, ficheOuverte } from "./views/fiche.js";
 import { depouillement } from "./views/depouillement.js";
 import { planning } from "./views/planning.js";
 
-const PROD = [["accueil", "Accueil"], ["scripts", "Scripts"], ["ftv", "FTV"], ["planning", "Planning"], ["depouillement", "Dépouillement"], ["equipe", "Équipe"]];
+const PROD = [["accueil", "Accueil"], ["scripts", "Scripts"], ["ftv", "FTV"], ["depouillement", "Dépouillement"], ["planning", "Planning"], ["equipe", "Équipe"]];
 const TABS = {
   admin: PROD,
   prod: PROD,
@@ -51,7 +51,8 @@ function render() {
   if (!S.me?.actif) return;
   const v = vue();
   document.querySelectorAll(".tabs a").forEach(a => a.getAttribute("href") === "#" + v ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
-  VIEWS[v]($("view"));
+  const vw = $("view"); vw.onclick = vw.onchange = vw.onkeydown = null;
+  VIEWS[v](vw);
   const live = document.querySelector(".live");
   if (live) live.classList.toggle("off", !document.body.dataset.live);
   if (ficheOuverte()) fiche(ficheOuverte(), true);

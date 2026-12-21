@@ -10,7 +10,7 @@ import { secondes, minutage, personnages, presents, effet, codeSeq, textesDep, e
 import { fdsVue } from "./fds.js";
 
 let vue = "pdt", filtreEns = "", jourFds = null;
-const VUES = [["pdt", "Plan de travail"], ["comediens", "Comédien·nes"], ["fds", "Feuilles de service"], ["equipe", "Équipe technique"]];
+const VUES = [["pdt", "Plan de travail"], ["fds", "Feuilles de service"], ["comediens", "Liste comédien·nes"], ["equipe", "Liste équipe"]];
 const maxJour = () => +(localStorage.getItem("splash_max_jour") || 600);  // minutage max conseillé par jour, en secondes
 const hm = t => t ? String(t).slice(0, 5).replace(":", "h") : "";
 

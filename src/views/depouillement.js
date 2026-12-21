@@ -3,6 +3,7 @@ import { S, ep, sequencesDe, elementsDe, versionsDe, depDe, majDep, creerSequenc
 import { CAT } from "../labels.js";
 import { $, esc, toast } from "../ui.js";
 import { app } from "../app.js";
+import { fenetreExport } from "../export.js";
 import { blocVersions, brancherVersions, horodatage } from "../versions.js";
 import { secondes, minutage, versIntervalle, elts, libelles, personnages, dureeTexte, statuts, versionDep, textesDep, ensembles, famillesDecor, lieux, triNum } from "./commun-prod.js";
 
@@ -67,14 +68,16 @@ export function depouillement(el) {
   if (!T.some(e => e.id === courant)) courant = T[0]?.id ?? null;
   el.innerHTML = `<header><h1>Dépouillement<small>Séquences, rôles, décors, accessoires… de chaque texte. Il nourrit le plan de travail et les feuilles de service.</small></h1>
     <div class="tools"><div class="seg" role="tablist">${VUES.map(([k, t]) => `<button data-vue="${k}" aria-pressed="${k === vue}">${t}</button>`).join("")}</div>
-    ${vue !== "texte" ? `<select id="fEns" aria-label="Ensemble"><option value="">Tous les ensembles</option>${ensembles().map(x => `<option${x === filtreEns ? " selected" : ""}>${esc(x)}</option>`).join("")}</select>` : ""}</div></header>
+    ${vue !== "texte" ? `<select id="fEns" aria-label="Ensemble"><option value="">Tous les ensembles</option>${ensembles().map(x => `<option${x === filtreEns ? " selected" : ""}>${esc(x)}</option>`).join("")}</select>` : ""}<button class="btn ghost" id="dX">Exporter pitchs / scripts</button></div></header>
     <div id="depC"></div>`;
   const C = $("depC");
+  $("dX").onclick = () => fenetreExport(filtreEns ? { par: "ensemble", val: filtreEns } : { par: "ensemble" });
   el.onclick = el.onchange = el.onkeydown = null;
   if (vue === "texte") rendreTexte(C, T);
+  else if (vue === "tous") rendreTous(C, el);
   else {
-    const [fn, cle] = { tous: [contenuTous, "dep:tous"], decor: [contenuDecor, "dep:decors"], casting: [contenuCasting, "dep:casting"] }[vue];
-    const c = fn(), lienCol = { tous: 2, decor: 2, casting: 1 }[vue];
+    const [fn, cle] = { decor: [contenuDecor, "dep:decors"], casting: [contenuCasting, "dep:casting"] }[vue];
+    const c = fn(), lienCol = { decor: 2, casting: 1 }[vue];
     C.innerHTML = blocVersions({ type: "depouillement", cle, contenu: fn }) + `<p class="hint">${filtres().length} texte(s) · ${filtres().filter(e => sequencesDe(e.id).length).length} dépouillé(s). Clique un titre pour le modifier.</p>`
       + c.sections.map(s => `${s.titre ? `<h3 class="grp">${esc(s.titre)}</h3>` : ""}<div class="tbl large-tbl"><table class="doc"><thead><tr>${s.colonnes.map(x => `<th>${esc(x)}</th>`).join("")}</tr></thead><tbody>
         ${s.lignes.map(l => `<tr>${l.map((v, i) => `<td${i === lienCol && v ? ` class="lien" data-txt="${esc(v)}"` : ""}>${esc(v).replace(/\n/g, "<br>")}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`).join("");
@@ -83,6 +86,68 @@ export function depouillement(el) {
   }
   el.querySelectorAll("[data-vue]").forEach(b => b.onclick = () => { vue = b.dataset.vue; depouillement(el); });
   if ($("fEns")) $("fEns").onchange = ev => { filtreEns = ev.target.value; depouillement(el); };
+}
+
+// ---------- Tous les textes : tableau modifiable ----------
+const ROLES = ["role", ...COLS_CAT];
+const lignesCat = (sid, cat) => elts(sid, cat).map(x => x.libelle + (x.comedien ? ` (${x.comedien})` : "") + (x.quantite > 1 ? " ×" + x.quantite : "")).join("\n");
+function rendreTous(C, el) {
+  const cell = (attrs, v, cls = "") => `<td class="ed${cls}"><div contenteditable="plaintext-only" ${attrs} data-v="${esc(v)}">${esc(v)}</div></td>`;
+  const ro = (v, cls = "") => `<td class="${cls}">${esc(v)}</td>`;
+  const lignes = filtres().map(e => {
+    const Q = sequencesDe(e.id), d = depDe(e.id) || {};
+    const tete = i => i ? `<td colspan="2"></td><td></td><td colspan="3"></td>` : `<td><b>${esc(e.code)}</b></td>${cell(`data-dep="ensemble" data-ep="${e.id}"`, d.ensemble || "")}<td class="lien" data-txt="${e.id}">${esc(e.titre)}</td>${ro(statuts(e))}${ro(versionDep(e.id))}${ro(minutage(dureeTexte(e.id)))}`;
+    const rows = Q.map((q, i) => `<tr${i ? "" : ' class="t0"'}>${tete(i)}${cell(`data-q="${q.id}" data-f="numero"`, q.numero, " num")}${cell(`data-q="${q.id}" data-f="int_ext"`, q.int_ext || "")}${cell(`data-q="${q.id}" data-f="jour_nuit"`, q.jour_nuit || "")}
+      ${cell(`data-q="${q.id}" data-f="decor"`, q.decor || "")}${cell(`data-q="${q.id}" data-f="lieu_tournage"`, q.lieu_tournage || "")}${cell(`data-q="${q.id}" data-f="resume"`, q.resume || "", " large")}${cell(`data-q="${q.id}" data-f="duree"`, minutage(secondes(q.duree)))}
+      ${ROLES.map(c => cell(`data-q="${q.id}" data-cat="${c}"`, lignesCat(q.id, c))).join("")}</tr>`).join("");
+    return rows + `<tr class="${Q.length ? "plus" : "t0 plus"}">${Q.length ? `<td colspan="6"></td>` : tete(0)}<td colspan="${8 + ROLES.length}"><button class="lnk" data-addq="${e.id}">+ séquence${Q.length ? "" : " (pas encore dépouillé)"}</button></td></tr>`;
+  }).join("");
+  C.innerHTML = blocVersions({ type: "depouillement", cle: "dep:tous", contenu: contenuTous })
+    + `<p class="hint">Toutes les cases blanches se modifient directement : clique, écris, puis clique ailleurs pour enregistrer. Dans les colonnes d'éléments, un élément par ligne (« Lila (Camille Lavabre) », « Figurants ×5 »).</p>
+    <div class="tbl large-tbl"><table class="doc edt"><thead><tr><th>Code</th><th>Ensemble</th><th>Texte</th><th>Statut FTV / M4</th><th>Version</th><th>Durée</th><th>Séq.</th><th>INT/EXT</th><th>Jour/nuit</th><th>Décor</th><th>Lieu de tournage</th><th>Action</th><th>Durée séq.</th>${ROLES.map(c => `<th>${esc(CAT[c])}</th>`).join("")}</tr></thead>
+    <tbody>${lignes}</tbody></table></div>`;
+  brancherVersions(C, { type: "depouillement", cle: "dep:tous", contenu: contenuTous });
+  const done = async r => { if (r) { const k = cleFocus(); await app.refresh(); refocus(k); } };
+  C.onclick = async ev => {
+    const t = ev.target;
+    if (t.dataset.addq) { const Q = sequencesDe(+t.dataset.addq); return done(await creerSequence({ episode_id: +t.dataset.addq, numero: String(prochainNum(Q)), int_ext: "INT", jour_nuit: "JOUR" })); }
+    if (t.dataset.txt) { courant = +t.dataset.txt; vue = "texte"; depouillement(el); }
+  };
+  C.onkeydown = ev => { if (ev.key === "Escape" && ev.target.dataset.v !== undefined) { ev.target.textContent = ev.target.dataset.v; ev.target.blur(); } };
+  C.addEventListener("focusout", async ev => {
+    const t = ev.target; if (t.dataset?.v === undefined) return;
+    const v = t.innerText.replace(/\u00a0/g, " ").trim();
+    if (v === t.dataset.v.trim()) return;
+    if (t.dataset.dep) return done(await majDep(+t.dataset.ep, { ensemble: v || null }));
+    if (t.dataset.cat) return done(await synchroniser(+t.dataset.q, t.dataset.cat, v));
+    const f = t.dataset.f; let x = v || null;
+    if (f === "duree") { x = versIntervalle(v); if (x === undefined) { t.textContent = t.dataset.v; return toast("Durée illisible : écris 1'30, 1:30 ou 45\"", true); } }
+    if (f === "int_ext" || f === "jour_nuit") { x = v.toUpperCase() || null; const ok = f === "int_ext" ? ["INT", "EXT", "INT/EXT"] : ["JOUR", "NUIT", "SOIR", "MATIN"];
+      if (x && !ok.includes(x)) { t.textContent = t.dataset.v; return toast("Valeurs possibles : " + ok.join(", "), true); } }
+    if (f === "numero" && !x) { t.textContent = t.dataset.v; return toast("Il faut un numéro", true); }
+    done(await majSequence(+t.dataset.q, { [f]: x }));
+  });
+}
+// Après un enregistrement, la page se redessine : on garde la case où l'on est passé.
+export const cleFocus = () => { const a = document.activeElement; return a?.isContentEditable ? [...a.attributes].filter(x => x.name.startsWith("data-") && x.name !== "data-v").map(x => `[${x.name}="${CSS.escape(x.value)}"]`).join("") : null; };
+export const refocus = k => { const n = k && document.querySelector("[contenteditable]" + k); if (n) { n.focus(); const r = document.createRange(); r.selectNodeContents(n); r.collapse(false); const s = getSelection(); s.removeAllRanges(); s.addRange(r); } };
+// Une ligne par élément : on garde ceux qui restent (notes, mineur), on ajoute les nouveaux, on retire les absents.
+async function synchroniser(sid, categorie, texte) {
+  const perso = ["role", "silhouette", "voix_off"].includes(categorie);
+  const voulus = texte.split(/\n+/).map(l => l.trim()).filter(Boolean).map(l => {
+    let s = l, quantite = 1, comedien = null;
+    const m = /\s*[×x]\s*(\d+)$/.exec(s); if (m) { quantite = +m[1]; s = s.slice(0, m.index).trim(); }
+    const c = perso && /^(.*?)\s*\(([^)]*)\)$/.exec(s); if (c) { s = c[1].trim(); comedien = c[2].trim() || null; }
+    return { libelle: s, comedien, quantite };
+  });
+  const E = elts(sid, categorie);
+  for (const x of E) if (!voulus.some(w => w.libelle.toLowerCase() === x.libelle.toLowerCase())) await supprElement(x.id);
+  for (const w of voulus) {
+    const x = E.find(y => y.libelle.toLowerCase() === w.libelle.toLowerCase());
+    if (!x) await creerElement({ sequence_id: sid, categorie, ...w });
+    else if (x.libelle !== w.libelle || x.quantite !== w.quantite || (perso && (x.comedien || null) !== w.comedien)) await majElement(x.id, perso ? w : { libelle: w.libelle, quantite: w.quantite });
+  }
+  return true;
 }
 
 function rendreTexte(C, T) {

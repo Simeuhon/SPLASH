@@ -312,3 +312,23 @@ tr.add td{background:var(--soft)}table.doc input,table.doc select{width:100%;min
   body.print-dlg dialog .no-print{display:none}
   body.print-dlg .large-tbl,body.print-dlg .tbl{max-height:none;overflow:visible}
 }
+
+/* Cases modifiables (tableau du dépouillement, feuille de service) */
+table.edt td{padding:0;vertical-align:top}table.edt td>*:not(button){padding:7px 10px}
+table.edt td.ed div{min-height:34px;white-space:pre-wrap;outline:0;border-radius:4px}
+table.edt td.ed div:hover{background:var(--soft)}table.edt td.ed div:focus{background:var(--panel);box-shadow:inset 0 0 0 2px var(--blue)}
+table.edt td.ed.large div{min-width:260px}table.edt td.num div{font-weight:800}
+table.edt tr.t0 td{border-top:2px solid var(--rule)}table.edt tr.plus td{border-top:0}table.edt td.lien{padding:7px 10px}
+.fds .ce{outline:0;border-radius:3px;min-width:1em;white-space:pre-wrap;cursor:text}
+.fds div.ce{min-height:1.4em}.fds span.ce{display:inline-block}
+.fds .ce:hover{background:#fff6cf}.fds .ce:focus{background:#fffbe6;box-shadow:0 0 0 2px #e6c84a}
+.surch{border-bottom:1px dashed #c9a400}
+.rz,.xs{border:0;background:none;color:#888;font-size:12px;padding:0 3px;cursor:pointer;vertical-align:top}.rz:hover{color:#0a7aa1}.xs:hover{color:#c8371e}
+.fds h4{display:flex;justify-content:space-between;align-items:center}.fds h4 .xs{color:#ddd}
+.fds td.rt,.fds th.rt{width:22px;border:0;background:none;padding:0}
+.fds .addl{display:block;margin:2px 0 0;font-size:13px}
+.fbandeau .fj{font-size:13px;background:#fff;color:#111;border-radius:4px;padding:1px 8px}
+.fposte .fbox{border-top:0}.fposte .fbox td:first-child{width:70px;background:#7bd36b;font-weight:800;text-align:center}
+.fdsact{display:flex;gap:12px;flex-wrap:wrap;align-items:center;max-width:1000px;margin:0 auto 40px}.fdsact details{font-size:14px}
+.red-t{color:var(--brick)}
+@media print{body.print-fds .surch{border:0}body.print-fds .fds .ce:hover{background:none}}
