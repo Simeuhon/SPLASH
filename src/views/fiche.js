@@ -1,10 +1,9 @@
 import {
   S, ep, isProd, isAuteur, isFtv, auteurNom, auteursDe, nomsAuteurs, attacherAuteur, detacherAuteur, profilNom, estMien, envoisDe, enAttente, dernierEnvoi, versionsDe, notesDe,
   session, interv, flags, prochaineVersion, majEpisode, deposer, ouvrirVersion, envoyer, decider, ajouterNote,
-  historique, programmer, realDe, deadlineEnCours,
-} from "../store.js";
+  historique, programmer, realDe, deadlineEnCours, etatDep } from "../store.js";
 import { M4, FTV, ETAPE, ETAPES, VIS, FTV_DECISIONS } from "../labels.js";
-import { $, esc, chip, fd, fdl, fdt, days, boutonsDoc, toast } from "../ui.js";
+import { $, esc, chip, chipDep, fd, fdl, fdt, days, boutonsDoc, toast } from "../ui.js";
 import { app } from "../app.js";
 
 let cur = null, hist = [];
@@ -46,6 +45,7 @@ export async function fiche(id, keepScroll) {
     <select id="fAj" aria-label="Ajouter un·e auteur·e" style="max-width:14em;min-height:36px"><option value="">+ ajouter…</option>${S.auteurs.filter(a => !auteursDe(e).some(x => x.id === a.id)).map(a => `<option value="${a.id}">${esc(a.nom)}</option>`).join("")}</select></div>` : ""}
   <div class="sec"><h3>Statuts ${isProd() ? "" : isFtv() ? "<small>votre décision</small>" : "<small>modifiables par la prod</small>"}</h3>
     ${isFtv() ? "" : `<span class="lab">M4</span>${seg("statut_m4", M4, e.statut_m4, isProd())}`}
+    ${!isFtv() && etatDep(e.id) ? `<span class="lab">Dépouillement</span><div>${chipDep(etatDep(e.id))}</div>` : ""}
     <span class="lab">FTV</span>${isFtv() ? seg("ftv_dec", Object.fromEntries(FTV_DECISIONS.map(k => [k, FTV[k]])), e.statut_ftv, !!last)
       + `<textarea id="decC" rows="2" class="resume" style="margin-top:8px" placeholder="Votre retour (facultatif, envoyé avec le statut)"></textarea>` : seg("statut_ftv", FTV, e.statut_ftv, isProd())}
     ${isProd() ? `<div class="grid2" style="margin-top:10px">

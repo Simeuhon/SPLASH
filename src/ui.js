@@ -3,6 +3,8 @@ import { M4, FTV, SESSION, cls } from "./labels.js";
 export const $ = id => document.getElementById(id);
 export const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 export const chipT = (pre, v, dict) => `<span class="chip ${cls(v)}">${pre} · ${esc(dict[v] || v || "—")}</span>`;
+// Pastille « V2 dépouillé » (orange si une version plus récente du texte existe).
+export const chipDep = d => d ? `<span class="chip ${d.aRevoir ? "cW" : "cA"}" title="${d.aRevoir ? "Une V" + d.derniere + " existe : dépouillement à revoir" : "Version du texte dépouillée"}">${esc(d.libelle)}${d.aRevoir ? " · V" + d.derniere + " à revoir" : ""}</span>` : "";
 export const chip = (v, dict = FTV) => `<span class="chip ${cls(v)}">${esc(dict[v] || M4[v] || SESSION[v] || v || "—")}</span>`;
 
 // Dates : la base renvoie "2026-12-18" (date) ou un horodatage ISO.

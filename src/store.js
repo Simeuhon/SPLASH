@@ -66,6 +66,12 @@ export const triNum = (a, b) => String(a).localeCompare(String(b), "fr", { numer
 export const sequencesDe = id => S.sequences.filter(s => s.episode_id === id).sort((a, b) => (a.ordre ?? 1e9) - (b.ordre ?? 1e9) || triNum(a.numero, b.numero));
 export const depDe = id => S.depouillements.find(d => d.episode_id === id);
 export const versionScript = id => S.versions.find(v => v.id === depDe(id)?.version_id);
+// Statut de dépouillement d'un texte : « V2 dépouillé », et s'il existe une version plus récente.
+export function etatDep(id) {
+  if (!S.sequences.some(q => q.episode_id === id)) return null;
+  const v = versionScript(id), der = S.versions.filter(x => x.episode_id === id && x.type === "script").sort((a, b) => b.numero - a.numero)[0];
+  return { libelle: (v ? "V" + v.numero + " " : "") + "dépouillé", aRevoir: !!(v && der && der.numero > v.numero), derniere: der?.numero };
+}
 export const placement = sid => S.plan.find(p => p.sequence_id === sid);
 export const seqDe = id => S.sequences.find(s => s.id === id);
 // Jours du PDT dans l'ordre (date, puis création) ; numéro = rang.

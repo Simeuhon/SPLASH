@@ -134,6 +134,7 @@ function propositionDep(dlg, e, d) {
     for (const n of new Set(els.map(x => x.comedien).filter(Boolean))) await connaitreComedien(n);
     await insererElements(els);
     const dep = depDe(e.id) || {}, patch = {};
+    if (!dep.version_id && d.parametres?.version_id && !d.parametres?.texte) patch.version_id = d.parametres.version_id;
     if ($("iaVg")?.checked) patch.notes = [dep.notes, ...r.vigilance].filter(Boolean).join(" · ");
     if ($("iaCs")?.checked) patch.casting = r.casting;
     if (Object.keys(patch).length) await majDep(e.id, patch);

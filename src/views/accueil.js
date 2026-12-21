@@ -31,9 +31,10 @@ const BLOCS = {
 const DEPOT = {
   dl: e => choisirDeadline(e),
   ret: e => majEpisode(e.id, { statut_m4: "a_retravailler" }, `${e.titre} → à retravailler`),
-  lec: e => { if (enAttente(e)) return null; const v = versionsDe(e.id).at(-1); return envoyer(e, v?.id ?? null, null); },
-  scr: e => majEpisode(e.id, { etape: "pitch", statut_ftv: "accepte" }, `${e.titre} → pitch accepté, à scripter`),
-  pla: e => majEpisode(e.id, { etape: "script", statut_ftv: "accepte" }, `${e.titre} → script accepté, à planifier`),
+  lec: async e => { if (enAttente(e)) return null; if (e.statut_m4 === "a_retravailler") await majEpisode(e.id, { statut_m4: "accepte" });
+    const v = versionsDe(e.id).at(-1); return envoyer(e, v?.id ?? null, null); },
+  scr: e => majEpisode(e.id, { etape: "pitch", statut_ftv: "accepte", statut_m4: "accepte" }, `${e.titre} → pitch accepté, à scripter`),
+  pla: e => majEpisode(e.id, { etape: "script", statut_ftv: "accepte", statut_m4: "accepte" }, `${e.titre} → script accepté, à planifier`),
 };
 function choisirDeadline(e) {
   return new Promise(res => {
@@ -77,14 +78,21 @@ function carte(e, k) {
   if (k === "ret" && isProd()) s = `<span class="who">${e.qui_retravaille ? "→ " + esc(auteurNom(e.qui_retravaille)) : "Personne n'est assigné"}</span>`;
   if (k === "lec") s = `<span class="who">${v?.envoye_le ? "depuis " + days(v.envoye_le) + " j" : "date d'envoi inconnue"}</span>`;
   if (k === "cor") s = `<span class="who">${esc(flags(e)[0])}</span>`;
+  if (k !== "dl" && proche(e)) s += `<span class="who${days(today(), d) < 0 ? " late" : ""}">deadline ${fd(d)}</span>`;
   return `<button class="card" data-ep="${e.id}"${isProd() ? ' draggable="true"' : ""}><div class="t">${esc(e.titre)}</div><div class="s"><span>${esc(e.code)}</span><span>${esc(nomsAuteurs(e))}</span>${s}</div></button>`;
 }
 
+// Une fiche n'apparaît que dans une colonne : l'état du texte d'abord, puis la deadline, puis « À corriger ».
+// (Une deadline proche reste visible sur la carte, quelle que soit sa colonne.)
+const PRIORITE = ["ret", "lec", "scr", "pla", "dl", "cor"];
 function aTraiter() {
   const blocs = BLOCS[isProd() ? "prod" : isAuteur() ? "auteur" : "ftv"];
+  const ordre = blocs.slice().sort((a, b) => PRIORITE.indexOf(a.k) - PRIORITE.indexOf(b.k));
+  const place = new Map();
+  visibles().forEach(e => { const c = ordre.find(c => c.fn(e)); if (c) place.set(e.id, c.k); });
   const tri = (k, L) => k === "dl" ? L.sort((a, b) => deadlineEnCours(a).localeCompare(deadlineEnCours(b))) : L;
   return blocs.map(c => {
-    const L = tri(c.k, visibles().filter(c.fn)), rest = L.length - 4;
+    const L = tri(c.k, visibles().filter(e => place.get(e.id) === c.k)), rest = L.length - 4;
     return `<section class="col${c.hot && L.length ? " hot" : ""}" data-bloc="${c.k}"><h3>${c.h}<b>${L.length}</b></h3><p class="hint">${c.hint}</p>
       ${L.slice(0, ouvert[c.k] ? 9999 : 4).map(e => carte(e, c.k)).join("") || `<p class="hint">Rien ici.</p>`}
       ${rest > 0 ? `<button class="more" data-more="${c.k}">${ouvert[c.k] ? "Réduire" : rest === 1 ? "Voir l'autre" : `Voir les ${rest} autres`}</button>` : ""}</section>`;

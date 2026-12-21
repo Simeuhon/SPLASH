@@ -35,9 +35,10 @@ export const optionsSessions = f => `<option value="">Toutes les sessions</optio
 const rangSession = id => { const x = sessionDe(id); return x ? S.sessions.indexOf(x) : 1e6; };
 
 // Textes concernés : script ou plus loin, ou déjà dépouillés ; rangés par session.
-// Le dépouillement ne montre que les textes « À tourner ».
-export const textesDep = () => S.episodes.filter(e => !e.archive && e.etape === "a_tourner")
-  .sort((a, b) => rangSession(a.id) - rangSession(b.id) || a.id - b.id);
+// Le dépouillement montre les scripts validés par FTV et par M4 (étape Script ou À tourner).
+export const valideDep = e => !e.archive && ["script", "a_tourner"].includes(e.etape) && e.statut_ftv === "accepte" && e.statut_m4 === "accepte";
+export const textesDep = (tri = "session") => S.episodes.filter(valideDep)
+  .sort((a, b) => (tri === "session" ? rangSession(a.id) - rangSession(b.id) : 0) || a.id - b.id);
 // Comédien·nes connu·es : la liste + les noms déjà saisis au dépouillement.
 export const nomsComediens = () => [...new Set([...S.comediens.map(c => c.nom), ...S.elements.map(x => x.comedien).filter(Boolean)])].sort((a, b) => a.localeCompare(b));
 export const famillesDecor = () => [...new Set(S.sequences.map(q => q.famille_decor).filter(Boolean))].sort();

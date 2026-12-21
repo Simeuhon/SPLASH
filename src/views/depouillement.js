@@ -1,8 +1,8 @@
 // Dépouillement : par texte, tous les textes, par décor, casting. Tout se modifie dans chacune des vues.
 import { S, ep, sequencesDe, versionsDe, depDe, majDep, creerSequence, majSequence, supprSequence, creerElement, majElement, supprElement,
-  programmer, connaitreComedien } from "../store.js";
+  programmer, connaitreComedien , etatDep } from "../store.js";
 import { CAT } from "../labels.js";
-import { $, esc, toast } from "../ui.js";
+import { $, esc, toast , chipDep } from "../ui.js";
 import { app } from "../app.js";
 import { fenetreExport } from "../export.js";
 import { assistantDepouillement } from "../assistant.js";
@@ -10,13 +10,13 @@ import { blocVersions, brancherVersions, horodatage } from "../versions.js";
 import { secondes, minutage, versIntervalle, elts, libelles, personnages, dureeTexte, statuts, versionDep, textesDep, famillesDecor, lieux, triNum,
   nomSession, sessionDe, dansSession, libelleSession, optionsSessions, nomsComediens } from "./commun-prod.js";
 
-let vue = "texte", courant = null, filtreSes = "", saisie = null;  // saisie : { q, cat } = champ « + » ouvert
+let vue = "texte", courant = null, filtreSes = "", saisie = null, tri = localStorage.getItem("splash_dep_tri") || "session";  // saisie : { q, cat } = champ « + » ouvert
 const VUES = [["texte", "Par texte"], ["tous", "Tous les textes"], ["decor", "Par décor"], ["casting", "Casting"]];
 const COLS_CAT = ["silhouette", "voix_off", "figuration", "costume", "maquillage", "accessoire", "vehicule", "vfx", "effet", "son", "autre"];
 const PERSO = ["role", "silhouette", "voix_off"];
 
 // ---------- Contenus (versions et exports) ----------
-const filtres = () => textesDep().filter(e => dansSession(e, filtreSes));
+const filtres = () => textesDep(tri).filter(e => dansSession(e, filtreSes));
 const sousTitre = () => libelleSession(filtreSes);
 function contenuTexte(id) {
   const e = ep(id), d = depDe(id);
@@ -72,6 +72,7 @@ export function depouillement(el) {
   el.innerHTML = `<header><h1>Dépouillement<small>Séquences, rôles, décors, accessoires… de chaque texte. Il nourrit le plan de travail et les feuilles de service.</small></h1>
     <div class="tools"><div class="seg" role="tablist">${VUES.map(([k, t]) => `<button data-vue="${k}" aria-pressed="${k === vue}">${t}</button>`).join("")}</div>
     <select id="fSes" aria-label="Session de tournage">${optionsSessions(filtreSes)}</select>
+    <select id="fTri" aria-label="Trier"><option value="session"${tri === "session" ? " selected" : ""}>Trier par session de tournage</option><option value="code"${tri === "code" ? " selected" : ""}>Trier par code</option></select>
     <button class="btn ghost" id="dX">Exporter pitchs / scripts</button></div></header>
     <div id="depC"></div>`;
   const C = $("depC");
@@ -79,6 +80,7 @@ export function depouillement(el) {
   el.onclick = el.onchange = el.onkeydown = null;
   el.querySelectorAll("[data-vue]").forEach(b => b.onclick = () => { vue = b.dataset.vue; saisie = null; depouillement(el); });
   $("fSes").onchange = ev => { filtreSes = ev.target.value; saisie = null; depouillement(el); };
+  $("fTri").onchange = ev => { tri = ev.target.value; localStorage.setItem("splash_dep_tri", tri); depouillement(el); };
   if (vue === "texte") return rendreTexte(C);
   const [fn, cle, corps] = { tous: [contenuTous, "dep:tous", tableTous], decor: [contenuDecor, "dep:decors", tableDecor], casting: [contenuCasting, "dep:casting", tableCasting] }[vue];
   C.innerHTML = blocVersions({ type: "depouillement", cle, contenu: fn })
@@ -194,18 +196,25 @@ async function synchroniserTexte(id, categorie, texte) {
 }
 
 // ---------- Par texte ----------
+// Liste des textes, groupée par session quand on trie par session ; « V2 dépouillé » en fin de ligne.
+function optionsTextes(T, id) {
+  const opt = x => { const d = etatDep(x.id); return `<option value="${x.id}"${x.id === id ? " selected" : ""}>${esc(x.code)} · ${esc(x.titre)}${d ? " · " + d.libelle + (d.aRevoir ? " (V" + d.derniere + " à revoir)" : "") : ""}</option>`; };
+  if (tri !== "session") return T.map(opt).join("");
+  const G = []; T.forEach(x => { const n = nomSession(x.id) || "Sans session"; (G.at(-1)?.[0] === n ? G.at(-1)[1] : (G.push([n, []]), G.at(-1)[1])).push(x); });
+  return G.map(([n, L]) => `<optgroup label="${esc(n)}">${L.map(opt).join("")}</optgroup>`).join("");
+}
 function rendreTexte(C) {
   const T = filtres();
   if (!T.some(e => e.id === courant)) courant = T[0]?.id ?? null;
   const e = ep(courant);
-  if (!e) { C.innerHTML = `<p class="hint">${filtreSes ? "Aucun texte dans cette sélection." : "Aucun texte au stade Script pour l'instant."}</p>`; return; }
+  if (!e) { C.innerHTML = `<p class="hint">${filtreSes ? "Aucun texte dans cette sélection." : "Aucun script validé par FTV et M4 pour l'instant."}</p>`; return; }
   const d = depDe(e.id) || {}, Q = sequencesDe(e.id), V = versionsDe(e.id).filter(v => v.type === "script"), vd = V.find(v => v.id === d.version_id);
   const plusRecente = vd && V.some(v => v.numero > vd.numero);
   const spec = { type: "depouillement", cle: "dep:" + e.id, contenu: () => contenuTexte(e.id) };
   C.innerHTML = `<div class="deptete">
-    <select id="dTxt" aria-label="Texte">${T.map(x => `<option value="${x.id}"${x.id === e.id ? " selected" : ""}>${esc(x.code)} · ${esc(x.titre)}${sequencesDe(x.id).length ? " ✓" : ""}</option>`).join("")}</select>
+    <select id="dTxt" aria-label="Texte">${optionsTextes(T, e.id)}</select>
     <button class="btn ghost mini" id="dFiche">Fiche du texte</button><button class="btn mini ia" id="dIA" title="L'assistant lit le script et propose un dépouillement">✨ Assistant</button>
-    <span class="hint">${T.length > 1 ? `${T.findIndex(x => x.id === e.id) + 1} / ${T.length} · ` : ""}${Q.length} séquence${Q.length > 1 ? "s" : ""} · ${minutage(dureeTexte(e.id)) || "durée à saisir"} · ${statuts(e)}${d.maj_le ? " · modifié le " + horodatage(d.maj_le) : ""}</span></div>
+    <span class="hint">${T.length > 1 ? `${T.findIndex(x => x.id === e.id) + 1} / ${T.length} · ` : ""}${Q.length} séquence${Q.length > 1 ? "s" : ""} · ${minutage(dureeTexte(e.id)) || "durée à saisir"} · ${statuts(e)}</span>${chipDep(etatDep(e.id))}<span class="hint">${d.maj_le ? " · modifié le " + horodatage(d.maj_le) : ""}</span></div>
     ${blocVersions(spec)}
     ${plusRecente ? `<div class="warn">⚠ Le dépouillement porte sur la V${vd.numero}, mais une version plus récente du texte existe (V${V.at(-1).numero}). À revoir.</div>` : ""}
     <section class="col dephead"><div class="grid4">

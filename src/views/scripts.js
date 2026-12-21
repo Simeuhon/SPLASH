@@ -1,7 +1,7 @@
 import { S, ep, isProd, isAuteur, isFtv, auteursDe, nomsAuteurs, estMien, tournageEp, session, realDe, monteurDe, deadlineEnCours, transmis, peutDeplacer,
-  flags, majEpisode, creerEpisode, proposerPitch } from "../store.js";
+  flags, majEpisode, creerEpisode, proposerPitch , etatDep } from "../store.js";
 import { FTV, M4, ETAPE, ETAPES } from "../labels.js";
-import { $, esc, chipT, fd, fdl, days, today, norm } from "../ui.js";
+import { $, esc, chipT, chipDep, fd, fdl, days, today, norm } from "../ui.js";
 import { app } from "../app.js";
 import { fenetreExport } from "../export.js";
 
@@ -32,7 +32,7 @@ function carte(e) {
   return `<article class="kc${late ? " late" : ""}" data-ep="${e.id}" tabindex="0"${peutDeplacer(e) ? ' draggable="true"' : ""}>
     <div class="kt">${esc(e.titre)}</div><div class="kcode">${esc(e.code)}</div>
     <dl><dt>Auteur·e${auteursDe(e).length > 1 ? "s" : ""}</dt><dd title="${esc(nomsAuteurs(e))}">${esc(nomsAuteurs(e))}</dd>${real ? `<dt>Réal</dt><dd>${esc(real.nom)}</dd>` : ""}${mont ? `<dt>Montage</dt><dd>${esc(mont.nom)}</dd>` : ""}</dl>
-    <div class="kchips">${isFtv() ? "" : chipT("M4", e.statut_m4, M4)}${chipT("FTV", e.statut_ftv, FTV)}</div>
+    <div class="kchips">${isFtv() ? "" : chipT("M4", e.statut_m4, M4)}${chipT("FTV", e.statut_ftv, FTV)}${isFtv() ? "" : chipDep(etatDep(e.id))}</div>
     ${dl ? `<div class="kdl">${late ? "En retard · " : ""}Deadline ${fd(dl)}</div>` : ""}
     ${ses ? `<div class="kses">Tournage : ${esc(ses.nom)}${t.jour ? " · " + fdl(t.jour) : ""}</div>` : ""}</article>`;
 }
@@ -61,7 +61,7 @@ function liste(L) {
       return `<tr data-ep="${e.id}" tabindex="0"><td class="id">${esc(e.code)}</td>
         <td><div class="t">${esc(e.titre)}</div>${e.logline ? `<div class="l">${esc(e.logline)}</div>` : ""}${fl.length ? `<div class="flag">⚠ ${esc(fl.join(" · "))}</div>` : ""}</td>
         <td>${ETAPE[e.etape] || e.etape}</td><td>${esc(nomsAuteurs(e))}</td><td>${esc(realDe(e)?.nom || "")}</td><td>${esc(monteurDe(e)?.nom || "")}</td>
-        ${isFtv() ? "" : `<td>${chipT("M4", e.statut_m4, M4)}</td>`}<td>${chipT("FTV", e.statut_ftv, FTV)}</td>
+        ${isFtv() ? "" : `<td>${chipT("M4", e.statut_m4, M4)}</td>`}<td>${chipT("FTV", e.statut_ftv, FTV)}${isFtv() ? "" : chipDep(etatDep(e.id))}</td>
         <td${dl && days(today(), dl) < 0 ? ' class="flag"' : ""}>${dl ? fd(dl) : ""}</td><td>${ses ? esc(ses.nom) + (t.jour ? "<br>" + fdl(t.jour) : "") : ""}</td></tr>`;
     }).join("") || `<tr><td colspan="10" style="padding:24px;color:var(--mute)">Aucune fiche pour ces filtres.</td></tr>`}</tbody></table></div>`;
 }
