@@ -8,14 +8,17 @@ import { app } from "./app.js";
 
 // ---------- Clé API (page Admin) ----------
 let etatCle = null;  // { presente, fin, maj_le } : jamais la clé elle-même
-export async function etatIA(force) { if (!etatCle || force) { const r = await appelFonction("ia-cle"); etatCle = r.ok ? r.body : { presente: false, erreur: r.body?.error }; } return etatCle; }
+export async function etatIA(force) { if (!etatCle || force) { const r = await appelFonction("ia-cle"); etatCle = r.ok ? r.body : { presente: false, erreur: r.body?.error || `Le serveur répond ${r.status ?? "rien"}` }; } return etatCle; }
 
 export function blocCleIA() {
   return `<section class="col ia-cle" id="iaCle"><h3>Assistant IA</h3><p class="hint">Chargement…</p></section>`;
 }
 export async function brancherCleIA(racine) {
   const b = racine.querySelector("#iaCle"); if (!b) return;
-  const e = await etatIA(true);
+  let e;
+  try { e = await Promise.race([etatIA(true), new Promise(ok => setTimeout(() => ok({ presente: false, erreur: "Pas de réponse du serveur : recharge la page." }), 20000))]); }
+  catch (x) { e = { presente: false, erreur: x.message || String(x) }; }
+  if (!b.isConnected) return;
   b.innerHTML = `<h3>Assistant IA <span class="chip ${e.presente ? "cA" : "c_"}">${e.presente ? "Activé" : "Pas de clé"}</span></h3>
     <p class="hint">L'assistant propose un dépouillement à partir d'un script, et un plan de travail à partir du dépouillement. Il ne modifie rien tout seul : la prod relit et applique.</p>
     ${e.presente ? `<p>Clé enregistrée <b>sk-ant-…${esc(e.fin)}</b>${e.maj_le ? ` · le ${fdt(e.maj_le)}` : ""}</p>` : e.erreur ? `<p class="warn">${esc(e.erreur)}</p>` : ""}

@@ -4,7 +4,7 @@
 // Appel : POST /.netlify/functions/assistant-background  { demande }  avec le jeton de la personne connectée (prod).
 // La demande est créée par le site juste avant (type « depouillement » ou « planning »).
 // Fonction d'arrière-plan (jusqu'à 15 min) : Netlify répond 202 tout de suite, le site suit la demande.
-import Anthropic from "@anthropic-ai/sdk";
+import { Anthropic, clientIA } from "../lib/ia.mjs";
 import { appelant } from "../lib/commun.mjs";
 
 export const config = { background: true };
@@ -24,9 +24,10 @@ export default async req => {
   // Toute erreur finit dans la demande, sans relancer la fonction (Netlify rejoue une fonction qui plante).
   const finir = patch => sb.from("assistant_demandes").update({ ...patch, fini_le: new Date().toISOString() }).eq("id", id);
   try {
-    const { data: s } = await sb.from("secrets_serveur").select("valeur").eq("nom", "anthropic").maybeSingle();
-    if (!s?.valeur) throw new Error("Aucune clé API : un admin doit l'ajouter dans la page Admin.");
-    const client = new Anthropic({ apiKey: s.valeur });
+    const { data: S } = await sb.from("secrets_serveur").select("nom, valeur").in("nom", ["anthropic", "anthropic_mode"]);
+    const cle = S?.find(x => x.nom === "anthropic")?.valeur, mode = S?.find(x => x.nom === "anthropic_mode")?.valeur;
+    if (!cle) throw new Error("Aucune clé API : un admin doit l'ajouter dans la page Admin.");
+    const client = clientIA(cle, mode || "x_api_key");
     const { contenu, schema, systeme, verifier } = d.type === "depouillement" ? await preparerDepouillement(sb, d) : await preparerPlanning(sb, d);
     const r = await appeler(client, systeme, contenu, schema);
     await finir({ statut: "pret", resultat: verifier(r.resultat), usage: r.usage });

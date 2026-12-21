@@ -35,7 +35,8 @@ export const optionsSessions = f => `<option value="">Toutes les sessions</optio
 const rangSession = id => { const x = sessionDe(id); return x ? S.sessions.indexOf(x) : 1e6; };
 
 // Textes concernés : script ou plus loin, ou déjà dépouillés ; rangés par session.
-export const textesDep = () => S.episodes.filter(e => !e.archive && (["script", "a_tourner", "montage", "diffuse"].includes(e.etape) || sequencesDe(e.id).length))
+// Le dépouillement ne montre que les textes « À tourner ».
+export const textesDep = () => S.episodes.filter(e => !e.archive && e.etape === "a_tourner")
   .sort((a, b) => rangSession(a.id) - rangSession(b.id) || a.id - b.id);
 // Comédien·nes connu·es : la liste + les noms déjà saisis au dépouillement.
 export const nomsComediens = () => [...new Set([...S.comediens.map(c => c.nom), ...S.elements.map(x => x.comedien).filter(Boolean)])].sort((a, b) => a.localeCompare(b));
