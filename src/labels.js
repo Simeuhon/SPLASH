@@ -6,8 +6,13 @@ export const ETAPES = Object.keys(ETAPE);  // ordre des colonnes
 export const ROLE = { admin: "Admin", prod: "Prod M4", auteur: "Auteur·e", ftv: "FTV" };
 export const INVIT = { demandee: "Demandée", envoyee: "Envoyée", acceptee: "Acceptée", refusee: "Refusée", annulee: "Annulée" };
 export const SESSION = { a_planifier: "À planifier", planifiee: "Planifiée", confirmee: "Confirmée", tournee: "Tournée", annulee: "Annulée" };
-export const CAT = { role: "Rôle", figuration: "Figuration", decor: "Décor", accessoire: "Accessoire", costume: "Costume", maquillage: "Maquillage", vehicule: "Véhicule", effet: "Effet", son: "Son", autre: "Autre" };
-export const CAT_PL = { role: "rôles", figuration: "figurants", decor: "décors", accessoire: "accessoires", costume: "costumes", maquillage: "maquillage", vehicule: "véhicules", effet: "effets", son: "son", autre: "autres" };
+export const CAT = { role: "Rôle", silhouette: "Silhouette", voix_off: "Voix off", figuration: "Figuration", decor: "Décor", accessoire: "Accessoire", costume: "Costume",
+  maquillage: "Maquillage / coiffure", vehicule: "Véhicule", vfx: "VFX / motion", effet: "SFX", son: "Son", autre: "Autre" };
+// Poste de la feuille de service qui reçoit chaque catégorie.
+export const POSTE_CAT = { decor: "DÉCO", accessoire: "DÉCO", costume: "COSTUMES", maquillage: "MAQUILLAGE - COIFFURE", son: "SON", vfx: "IMAGE", effet: "IMAGE",
+  vehicule: "RÉGIE", figuration: "RÉGIE", autre: "MISE EN SCÈNE" };
+export const POSTES = ["RÉGIE", "MISE EN SCÈNE", "IMAGE", "SON", "DÉCO", "COSTUMES", "MAQUILLAGE - COIFFURE", "PROD"];
+export const CAT_PL = { role: "rôles", silhouette: "silhouettes", voix_off: "voix off", vfx: "VFX", figuration: "figurants", decor: "décors", accessoire: "accessoires", costume: "costumes", maquillage: "maquillage", vehicule: "véhicules", effet: "effets", son: "son", autre: "autres" };
 export const VIS = { interne: "Interne M4", auteur: "+ auteur·e" };  // FTV ne voit que ses propres notes
 
 // classe de pastille (reprend les couleurs de la maquette)

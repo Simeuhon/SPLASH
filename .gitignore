@@ -7,3 +7,7 @@ dist
 package-lock.json
 seed.sql
 liens.sql
+
+# Aperçu local avec données factices (jamais en ligne)
+apercu.html
+apercu/

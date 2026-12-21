@@ -11,6 +11,8 @@ import { pageScripts } from "./views/scripts.js";
 import { equipe, fenetreInvitation } from "./views/equipe.js";
 import { signaler } from "./store.js";
 import { fiche, fermerFiche, ficheOuverte } from "./views/fiche.js";
+import { depouillement } from "./views/depouillement.js";
+import { planning } from "./views/planning.js";
 
 const PROD = [["accueil", "Accueil"], ["scripts", "Scripts"], ["ftv", "FTV"], ["planning", "Planning"], ["depouillement", "Dépouillement"], ["equipe", "Équipe"]];
 const TABS = {
@@ -19,15 +21,9 @@ const TABS = {
   auteur: [["accueil", "Accueil"], ["scripts", "Scripts"], ["mes", "Mes scripts"]],
   ftv: [["accueil", "Accueil"], ["ftv", "FTV"]],
 };
-const aVenir = (titre, quoi) => el => {
-  el.innerHTML = `<header><h1>${titre}<small>Page à venir</small></h1></header>
-    <section class="col avenir"><h3>On y travaille</h3><p class="hint">${quoi}</p></section>`;
-  el.onclick = el.onkeydown = null;
-};
 const VIEWS = {
   accueil, scripts: pageScripts("scripts"), ftv: pageScripts("ftv"), mes: pageScripts("mes"), equipe,
-  planning: aVenir("Planning", "Les sessions de tournage, jour par jour. En attendant, la session d'une fiche se règle dans sa fiche."),
-  depouillement: aVenir("Dépouillement", "Séquences, rôles, décors et accessoires de chaque script."),
+  planning, depouillement,
 };
 let started = false, channel = null;
 

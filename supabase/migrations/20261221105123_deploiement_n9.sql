@@ -1,0 +1,159 @@
+-- =====================================================================
+-- Déploiement n9 : Dépouillement, Plan de travail (PDT), Feuilles de service (FDS)
+--   Dépouillement → PDT → FDS : chaque étape reprend les données de la précédente.
+--   Chaque document a des versions numérotées et horodatées (table documents).
+-- =====================================================================
+
+-- ---------- Dépouillement ----------
+-- Catégories d'éléments ajoutées (non utilisées dans cette requête : sans risque dans une transaction).
+alter type public.categorie_element add value if not exists 'silhouette';
+alter type public.categorie_element add value if not exists 'voix_off';
+alter type public.categorie_element add value if not exists 'vfx';
+
+-- Numéros de séquence en texte : « 1 », « 1a », « 9b ».
+alter table public.sequences alter column numero type text using numero::text;
+alter table public.sequences add column if not exists lieu_tournage text;   -- « 39 cité industrielle », « Studio fond vert »
+alter table public.sequences add column if not exists famille_decor text;   -- « Plateau / studio », « Bureaux / entreprise »
+alter table public.sequences add column if not exists ordre int;
+
+alter table public.elements add column if not exists comedien text;          -- casting d'un rôle (proposition ou retenu)
+alter table public.elements add column if not exists mineur boolean not null default false;
+
+-- En-tête du dépouillement d'un texte.
+create table if not exists public.depouillements (
+  episode_id  bigint primary key references public.episodes (id) on delete cascade,
+  ensemble    text,                -- ensemble de tournage : « ROSE · Nos locaux (aménagés) »
+  version_id  bigint references public.versions (id) on delete set null,  -- version du texte dépouillée
+  casting     text,                -- propositions de casting (texte libre)
+  notes       text,
+  maj_le      timestamptz not null default now(),
+  maj_par     uuid references public.profils (id) on delete set null default auth.uid()
+);
+
+-- ---------- Plan de travail ----------
+create table if not exists public.jours_tournage (
+  id              bigint generated always as identity primary key,
+  date            date,
+  lieu            text,           -- « Studio de la Montjoie »
+  adresse         text,
+  realisateur_id  bigint references public.intervenants (id) on delete set null,
+  pat             time,           -- prêt à tourner
+  fin             time,
+  repas           text,           -- « 13h00 · sur place »
+  notes           text
+);
+-- Séquences placées dans un jour (une séquence = un seul jour).
+create table if not exists public.plan_sequences (
+  sequence_id  bigint primary key references public.sequences (id) on delete cascade,
+  jour_id      bigint not null references public.jours_tournage (id) on delete cascade,
+  ordre        int not null default 0,
+  horaire      text            -- « 09h00-11h00 »
+);
+-- Indisponibilités des comédien·nes (par nom, comme dans le dépouillement).
+create table if not exists public.indispos (
+  comedien  text not null,
+  date      date not null,
+  primary key (comedien, date)
+);
+
+-- ---------- Feuilles de service ----------
+create table if not exists public.equipe_tech (
+  id         bigint generated always as identity primary key,
+  nom        text not null,
+  poste      text not null,      -- « Régisseur général », « 1er assistant réal »
+  service    text,               -- REGIE, MES, IMAGE, SON, DECO, COSTUMES, HMC, PROD
+  telephone  text,
+  email      text,
+  ordre      int not null default 0
+);
+-- Ce qui ne se déduit pas du PDT : note, rendez-vous, convocations, notes par poste.
+create table if not exists public.fds (
+  jour_id        bigint primary key references public.jours_tournage (id) on delete cascade,
+  note_equipe    text,
+  loges          text,
+  vehicules      text,
+  meteo          text,
+  convocations   jsonb not null default '{}',   -- { "REGIE": "8:00", "IMAGE": "8:30" }
+  comediens      jsonb not null default '{}',   -- { "Camille Lavabre": { "pickup": "7:30", "hmc": "8:30", "pat": "9:30" } }
+  notes_postes   jsonb not null default '{}'    -- { "DECO": "…" } (sinon reprises du dépouillement)
+);
+
+-- ---------- Versions des documents ----------
+-- cle : « dep:<episode> », « pdt », « fds:<jour> ». Le numéro s'incrémente par clé.
+create table if not exists public.documents (
+  id        bigint generated always as identity primary key,
+  type      text not null check (type in ('depouillement', 'pdt', 'fds')),
+  cle       text not null,
+  numero    int not null,
+  titre     text not null,
+  contenu   jsonb not null,
+  note      text,
+  cree_le   timestamptz not null default now(),
+  cree_par  uuid references public.profils (id) on delete set null default auth.uid(),
+  unique (cle, numero)
+);
+create or replace function public.numeroter_document() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  perform pg_advisory_xact_lock(hashtext(new.cle));
+  select coalesce(max(numero), 0) + 1 into new.numero from public.documents where cle = new.cle;
+  new.cree_le := now();
+  new.cree_par := coalesce(auth.uid(), new.cree_par);
+  return new;
+end $$;
+drop trigger if exists numeroter on public.documents;
+create trigger numeroter before insert on public.documents for each row execute function public.numeroter_document();
+-- Une version enregistrée ne se modifie pas.
+create or replace function public.figer_document() returns trigger
+language plpgsql as $$ begin raise exception 'Une version enregistrée ne se modifie pas : enregistre une nouvelle version'; end $$;
+drop trigger if exists figer on public.documents;
+create trigger figer before update on public.documents for each row execute function public.figer_document();
+
+-- Date de dernière modification du dépouillement d'un texte.
+create or replace function public.toucher_depouillement() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare e bigint;
+begin
+  if tg_table_name = 'sequences' then e := coalesce(new.episode_id, old.episode_id);
+  else select episode_id into e from public.sequences where id = coalesce(new.sequence_id, old.sequence_id); end if;
+  if e is not null and exists (select 1 from public.episodes where id = e) then  -- texte supprimé : rien à dater
+    insert into public.depouillements (episode_id, maj_le, maj_par) values (e, now(), auth.uid())
+    on conflict (episode_id) do update set maj_le = now(), maj_par = auth.uid();
+  end if;
+  return null;
+end $$;
+drop trigger if exists toucher on public.sequences;
+create trigger toucher after insert or update or delete on public.sequences for each row execute function public.toucher_depouillement();
+drop trigger if exists toucher on public.elements;
+create trigger toucher after insert or update or delete on public.elements for each row execute function public.toucher_depouillement();
+
+-- ---------- Droits : la prod gère tout ; un·e auteur·e lit le dépouillement de ses textes ----------
+alter table public.depouillements  enable row level security;
+alter table public.jours_tournage  enable row level security;
+alter table public.plan_sequences  enable row level security;
+alter table public.indispos        enable row level security;
+alter table public.equipe_tech     enable row level security;
+alter table public.fds             enable row level security;
+alter table public.documents       enable row level security;
+
+do $$ declare t text; begin
+  foreach t in array array['depouillements', 'jours_tournage', 'plan_sequences', 'indispos', 'equipe_tech', 'fds', 'documents'] loop
+    execute format('drop policy if exists prod on public.%I', t);
+    execute format('create policy prod on public.%I for all to authenticated using (public.est_prod()) with check (public.est_prod())', t);
+  end loop;
+end $$;
+drop policy if exists voir on public.depouillements;
+create policy voir on public.depouillements for select to authenticated
+  using (public.mon_role()::text = 'auteur' and public.est_mon_episode(episode_id));
+
+grant select, insert, update, delete on public.depouillements, public.jours_tournage, public.plan_sequences,
+  public.indispos, public.equipe_tech, public.fds, public.documents to authenticated, service_role;
+grant usage, select on all sequences in schema public to authenticated, service_role;
+
+do $$ declare t text; begin
+  foreach t in array array['depouillements', 'jours_tournage', 'plan_sequences', 'indispos', 'equipe_tech', 'fds', 'documents'] loop
+    if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and tablename = t) then
+      execute format('alter publication supabase_realtime add table public.%I', t);
+    end if;
+  end loop;
+end $$;

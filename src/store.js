@@ -6,13 +6,18 @@ import { run, today } from "./ui.js";
 export const S = {
   me: null, profils: [], auteurs: [], liens: [], rounds: [], episodes: [], envois: [], notes: [], versions: [],
   tournages: [], sessions: [], intervenants: [], sequences: [], elements: [], invitations: [],
+  depouillements: [], jours: [], plan: [], indispos: [], equipeTech: [], fds: [], documents: [],
 };
 const TABLES = {
   profils: ["profils", "nom"], auteurs: ["auteurs", "nom"], liens: ["episode_auteurs"], rounds: ["rounds", "id"],
   episodes: ["episodes", "id"], envois: ["envois", "id"], notes: ["notes", "le"], versions: ["versions", "numero"],
   tournages: ["tournages"], sessions: ["sessions_tournage", "date_debut"], intervenants: ["intervenants", "nom"],
   sequences: ["sequences", "numero"], elements: ["elements", "id"], invitations: ["invitations", "id"],
+  depouillements: ["depouillements"], jours: ["jours_tournage", "date"], plan: ["plan_sequences", "ordre"], indispos: ["indispos"],
+  equipeTech: ["equipe_tech", "ordre"], fds: ["fds"], documents: ["documents", "numero"],
 };
+// Tables réservées à la prod : on ne les demande pas pour les autres profils.
+const PROD_SEULE = ["jours", "plan", "indispos", "equipeTech", "fds", "documents"];
 
 export async function loadMe() {
   const { data: { session } } = await sb.auth.getSession();
@@ -24,7 +29,7 @@ export async function loadMe() {
 }
 
 export async function loadAll() {
-  await Promise.all(Object.entries(TABLES).map(async ([k, [t, o]]) => {
+  await Promise.all(Object.entries(TABLES).filter(([k]) => isProd() || !PROD_SEULE.includes(k)).map(async ([k, [t, o]]) => {
     let q = sb.from(t).select("*");
     if (o) q = q.order(o, { ascending: true, nullsFirst: false });
     const { data, error } = await q;
@@ -55,7 +60,17 @@ export const enAttente = e => { const v = dernierEnvoi(e.id); return !!v && !v.d
 export const versionsDe = id => S.versions.filter(v => v.episode_id === id).sort((a, b) => a.numero - b.numero || a.id - b.id);
 export const notesDe = id => S.notes.filter(n => n.episode_id === id);
 export const tournageDe = id => S.tournages.find(t => t.episode_id === id && t.session_id);
-export const sequencesDe = id => S.sequences.filter(s => s.episode_id === id).sort((a, b) => a.numero - b.numero);
+// Numéros de séquence en texte (« 1 », « 1a », « 9b ») : tri naturel.
+export const triNum = (a, b) => String(a).localeCompare(String(b), "fr", { numeric: true });
+export const sequencesDe = id => S.sequences.filter(s => s.episode_id === id).sort((a, b) => (a.ordre ?? 1e9) - (b.ordre ?? 1e9) || triNum(a.numero, b.numero));
+export const depDe = id => S.depouillements.find(d => d.episode_id === id);
+export const versionScript = id => S.versions.find(v => v.id === depDe(id)?.version_id);
+export const placement = sid => S.plan.find(p => p.sequence_id === sid);
+export const seqDe = id => S.sequences.find(s => s.id === id);
+// Jours du PDT dans l'ordre (date, puis création) ; numéro = rang.
+export const joursPDT = () => S.jours.slice().sort((a, b) => (a.date || "9999").localeCompare(b.date || "9999") || a.id - b.id);
+export const sequencesDuJour = jid => S.plan.filter(p => p.jour_id === jid).sort((a, b) => a.ordre - b.ordre).map(p => ({ ...seqDe(p.sequence_id), horaire: p.horaire })).filter(s => s.id);
+export const documentsDe = cle => S.documents.filter(d => d.cle === cle).sort((a, b) => a.numero - b.numero);
 export const elementsDe = sid => S.elements.filter(x => x.sequence_id === sid);
 export const tournageEp = id => S.tournages.find(t => t.episode_id === id);
 export const realDe = e => { const t = tournageEp(e.id); return interv(t?.realisateur_id || session(t?.session_id)?.realisateur_id); };
@@ -120,6 +135,21 @@ export async function programmer(episode_id, patch) {
 export const creerSession = row => run(sb.from("sessions_tournage").insert(row), "Session créée");
 export const majSession = (id, patch) => run(sb.from("sessions_tournage").update(patch).eq("id", id), "Session mise à jour");
 export const creerSequence = row => run(sb.from("sequences").insert(row), "Séquence ajoutée");
+export const majSequence = (id, patch) => run(sb.from("sequences").update(patch).eq("id", id));
+export const majElement = (id, patch) => run(sb.from("elements").update(patch).eq("id", id), "Enregistré");
+export const majDep = (episode_id, patch) => run(sb.from("depouillements").upsert({ episode_id, ...patch }, { onConflict: "episode_id" }), "Enregistré");
+export const creerJour = row => run(sb.from("jours_tournage").insert(row), "Jour ajouté");
+export const majJour = (id, patch) => run(sb.from("jours_tournage").update(patch).eq("id", id), "Enregistré");
+export const supprJour = id => run(sb.from("jours_tournage").delete().eq("id", id), "Jour supprimé");
+export const placer = (sequence_id, jour_id, ordre) => run(sb.from("plan_sequences").upsert({ sequence_id, jour_id, ordre }, { onConflict: "sequence_id" }));
+export const majPlacement = (sequence_id, patch) => run(sb.from("plan_sequences").update(patch).eq("sequence_id", sequence_id), "Enregistré");
+export const retirer = sequence_id => run(sb.from("plan_sequences").delete().eq("sequence_id", sequence_id));
+export const basculerIndispo = (comedien, date, on) => run(on ? sb.from("indispos").insert({ comedien, date }) : sb.from("indispos").delete().match({ comedien, date }));
+export const creerTech = row => run(sb.from("equipe_tech").insert(row), "Ajouté");
+export const majTech = (id, patch) => run(sb.from("equipe_tech").update(patch).eq("id", id), "Enregistré");
+export const supprTech = id => run(sb.from("equipe_tech").delete().eq("id", id), "Retiré");
+export const majFds = (jour_id, patch) => run(sb.from("fds").upsert({ jour_id, ...patch }, { onConflict: "jour_id" }), "Enregistré");
+export const enregistrerVersion = row => run(sb.from("documents").insert({ ...row, numero: 0 }).select().single(), "Version enregistrée");
 export const supprSequence = id => run(sb.from("sequences").delete().eq("id", id), "Séquence supprimée");
 export const creerElement = row => run(sb.from("elements").insert(row));
 export const supprElement = id => run(sb.from("elements").delete().eq("id", id));

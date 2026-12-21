@@ -92,6 +92,8 @@ export async function fiche(id, keepScroll) {
       : T ? `<p style="margin:0"><b>${esc(session(T.session_id)?.nom)}</b><br>${T.jour ? fdl(T.jour) : "Jour à fixer"} · réal : ${esc(interv(T.realisateur_id || session(T.session_id)?.realisateur_id)?.nom || "à confirmer")}</p>` : ""}
   </div>` : ""}
 
+  ${isProd() && (S.sequences.some(q => q.episode_id === id) || ["script", "a_tourner", "montage", "diffuse"].includes(e.etape)) ? `<div class="sec"><h3>Dépouillement <small>${(n => n ? n + " séquence" + (n > 1 ? "s" : "") : "pas encore fait")(S.sequences.filter(q => q.episode_id === id).length)}</small></h3>
+    <button class="btn ghost mini" id="goDep">${S.sequences.some(q => q.episode_id === id) ? "Ouvrir le dépouillement" : "Dépouiller ce texte"} →</button></div>` : ""}
   <div class="sec"><h3>Notes <small>${N.length}</small></h3>
     <ul class="notes">${N.map(n => `<li><div class="by"><span><b class="${n.source === "ftv" ? "ftv" : ""}">${esc(NOTE_PAR(n))}</b> · ${fdt(n.le)}</span>${isProd() ? `<span>${n.source === "ftv" ? "de FTV" : n.visibilite === "interne" ? "interne M4" : "visible auteur·e"}</span>` : ""}</div>${esc(n.texte)}</li>`).join("") || `<li style="color:var(--mute)">Aucune note.</li>`}</ul>
     ${isAuteur() && !estMien(e) ? `<p class="ro">Les notes ne sont visibles que sur tes fiches.</p>` : `<div class="addn"><textarea id="nTx" rows="1" placeholder="Ajouter un commentaire…" aria-label="Nouveau commentaire"></textarea>
@@ -108,6 +110,7 @@ export async function fiche(id, keepScroll) {
   // ---------- actions ----------
   const done = async r => { if (r) await app.refresh(); };
   dr.onclick = async ev => {
+    if (ev.target.id === "goDep") { sessionStorage.setItem("dep", id); fermerFiche(); location.hash = "depouillement"; return app.rerender(); }
     const t = ev.target;
     if (t.id === "dx") return fermerFiche();
     if (t.dataset.det) { t.disabled = true; return done(await detacherAuteur(id, +t.dataset.det)); }
