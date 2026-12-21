@@ -1,5 +1,6 @@
 // Calculs partagés par Dépouillement, Plan de travail et Feuilles de service.
-import { S, ep, sequencesDe, elementsDe, depDe, versionScript, triNum } from "../store.js";
+import { S, ep, sequencesDe, elementsDe, depDe, versionScript, triNum, tournageEp } from "../store.js";
+import { esc } from "../ui.js";
 import { M4, FTV } from "../labels.js";
 
 // Durées : la base renvoie « 00:01:30 » ; on saisit « 1'30 », « 1:30 », « 45" » ou « 2' ».
@@ -24,10 +25,20 @@ export const dureeTexte = id => sequencesDe(id).reduce((t, q) => t + secondes(q.
 export const statuts = e => `${FTV[e.statut_ftv] || "—"} / ${M4[e.statut_m4] || "—"}`;
 export const versionDep = id => { const v = versionScript(id); return v ? "V" + v.numero : ""; };
 
-// Textes concernés : script ou plus loin, ou déjà dépouillés.
+// Session de tournage d'un texte (déjà gérée dans la fiche et la page Scripts).
+export const sessionDe = id => { const t = tournageEp(id); return t?.session_id ? S.sessions.find(x => x.id === t.session_id) : null; };
+export const nomSession = id => sessionDe(id)?.nom || "";
+// Filtre « session » : "" = toutes, "0" = sans session, sinon l'id.
+export const dansSession = (e, f) => !f || (f === "0" ? !sessionDe(e.id) : String(sessionDe(e.id)?.id) === f);
+export const libelleSession = f => !f ? "Toutes les sessions" : f === "0" ? "Sans session" : "Session : " + (S.sessions.find(x => String(x.id) === f)?.nom || "");
+export const optionsSessions = f => `<option value="">Toutes les sessions</option>${S.sessions.map(x => `<option value="${x.id}"${String(x.id) === f ? " selected" : ""}>${esc(x.nom)}</option>`).join("")}<option value="0"${f === "0" ? " selected" : ""}>Sans session</option>`;
+const rangSession = id => { const x = sessionDe(id); return x ? S.sessions.indexOf(x) : 1e6; };
+
+// Textes concernés : script ou plus loin, ou déjà dépouillés ; rangés par session.
 export const textesDep = () => S.episodes.filter(e => !e.archive && (["script", "a_tourner", "montage", "diffuse"].includes(e.etape) || sequencesDe(e.id).length))
-  .sort((a, b) => { const x = depDe(a.id)?.ensemble, y = depDe(b.id)?.ensemble; return (!x) - (!y) || (x || "").localeCompare(y || "") || a.id - b.id; });
-export const ensembles = () => [...new Set(S.depouillements.map(d => d.ensemble).filter(Boolean))].sort();
+  .sort((a, b) => rangSession(a.id) - rangSession(b.id) || a.id - b.id);
+// Comédien·nes connu·es : la liste + les noms déjà saisis au dépouillement.
+export const nomsComediens = () => [...new Set([...S.comediens.map(c => c.nom), ...S.elements.map(x => x.comedien).filter(Boolean)])].sort((a, b) => a.localeCompare(b));
 export const famillesDecor = () => [...new Set(S.sequences.map(q => q.famille_decor).filter(Boolean))].sort();
 export const lieux = () => [...new Set(S.sequences.map(q => q.lieu_tournage).filter(Boolean))].sort();
 export { triNum };

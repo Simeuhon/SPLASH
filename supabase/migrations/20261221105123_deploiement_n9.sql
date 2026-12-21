@@ -25,7 +25,6 @@ alter table public.elements add column if not exists mineur boolean not null def
 -- En-tête du dépouillement d'un texte.
 create table if not exists public.depouillements (
   episode_id  bigint primary key references public.episodes (id) on delete cascade,
-  ensemble    text,                -- ensemble de tournage : « ROSE · Nos locaux (aménagés) »
   version_id  bigint references public.versions (id) on delete set null,  -- version du texte dépouillée
   casting     text,                -- propositions de casting (texte libre)
   notes       text,
@@ -51,6 +50,15 @@ create table if not exists public.plan_sequences (
   jour_id      bigint not null references public.jours_tournage (id) on delete cascade,
   ordre        int not null default 0,
   horaire      text            -- « 09h00-11h00 »
+);
+-- Comédien·nes : la liste où l'on choisit au dépouillement (les éléments gardent le nom).
+create table if not exists public.comediens (
+  id         bigint generated always as identity primary key,
+  nom        text not null unique,
+  telephone  text,
+  email      text,
+  agent      text,
+  notes      text
 );
 -- Indisponibilités des comédien·nes (par nom, comme dans le dépouillement).
 create table if not exists public.indispos (
@@ -131,11 +139,12 @@ alter table public.jours_tournage  enable row level security;
 alter table public.plan_sequences  enable row level security;
 alter table public.indispos        enable row level security;
 alter table public.equipe_tech     enable row level security;
+alter table public.comediens       enable row level security;
 alter table public.fds             enable row level security;
 alter table public.documents       enable row level security;
 
 do $$ declare t text; begin
-  foreach t in array array['depouillements', 'jours_tournage', 'plan_sequences', 'indispos', 'equipe_tech', 'fds', 'documents'] loop
+  foreach t in array array['depouillements', 'jours_tournage', 'plan_sequences', 'indispos', 'comediens', 'equipe_tech', 'fds', 'documents'] loop
     execute format('drop policy if exists prod on public.%I', t);
     execute format('create policy prod on public.%I for all to authenticated using (public.est_prod()) with check (public.est_prod())', t);
   end loop;
@@ -145,11 +154,11 @@ create policy voir on public.depouillements for select to authenticated
   using (public.mon_role()::text = 'auteur' and public.est_mon_episode(episode_id));
 
 grant select, insert, update, delete on public.depouillements, public.jours_tournage, public.plan_sequences,
-  public.indispos, public.equipe_tech, public.fds, public.documents to authenticated, service_role;
+  public.indispos, public.comediens, public.equipe_tech, public.fds, public.documents to authenticated, service_role;
 grant usage, select on all sequences in schema public to authenticated, service_role;
 
 do $$ declare t text; begin
-  foreach t in array array['depouillements', 'jours_tournage', 'plan_sequences', 'indispos', 'equipe_tech', 'fds', 'documents'] loop
+  foreach t in array array['depouillements', 'jours_tournage', 'plan_sequences', 'indispos', 'comediens', 'equipe_tech', 'fds', 'documents'] loop
     if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and tablename = t) then
       execute format('alter publication supabase_realtime add table public.%I', t);
     end if;

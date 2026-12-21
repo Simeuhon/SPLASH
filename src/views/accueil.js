@@ -1,8 +1,7 @@
-import { S, isProd, isAuteur, isFtv, auteurNom, nomsAuteurs, estMien, enAttente, dernierEnvoi, tournageDe, flags, deadlineEnCours } from "../store.js";
+import { S, ep, isProd, isAuteur, isFtv, auteurNom, nomsAuteurs, estMien, enAttente, dernierEnvoi, tournageDe, flags, deadlineEnCours, majEpisode, envoyer, versionsDe } from "../store.js";
 import { FTV, ETAPE, ETAPES, BAR } from "../labels.js";
-import { esc, fd, days, today } from "../ui.js";
+import { $, esc, fd, days, today } from "../ui.js";
 import { app } from "../app.js";
-import { colonnes, glisser, memo, garder } from "./scripts.js";
 
 const ouvert = {};
 const visibles = () => S.episodes.filter(e => !e.archive && e.etape !== "monte");
@@ -28,6 +27,49 @@ const BLOCS = {
     { k: "ret", h: "Demandés à retravailler", hint: "Une nouvelle version vous sera renvoyée.", fn: e => e.statut_ftv === "a_retravailler" }],
 };
 
+// Déposer une fiche dans une colonne « À traiter » = lui donner l'état de cette colonne.
+const DEPOT = {
+  dl: e => choisirDeadline(e),
+  ret: e => majEpisode(e.id, { statut_m4: "a_retravailler" }, `${e.titre} → à retravailler`),
+  lec: e => { if (enAttente(e)) return null; const v = versionsDe(e.id).at(-1); return envoyer(e, v?.id ?? null, null); },
+  scr: e => majEpisode(e.id, { etape: "pitch", statut_ftv: "accepte" }, `${e.titre} → pitch accepté, à scripter`),
+  pla: e => majEpisode(e.id, { etape: "script", statut_ftv: "accepte" }, `${e.titre} → script accepté, à planifier`),
+};
+function choisirDeadline(e) {
+  return new Promise(res => {
+    const dlg = $("dlg");
+    dlg.innerHTML = `<form id="dlf"><h2>Deadline</h2><p class="hint">${esc(e.titre)} · étape ${esc(ETAPE[e.etape])}</p>
+      <input type="date" id="dlD" value="${e.deadline || ""}" required>
+      <div class="row" style="justify-content:flex-end;margin-top:16px"><button type="button" class="btn ghost" id="dlX">Annuler</button><button class="btn">Enregistrer</button></div></form>`;
+    dlg.showModal();
+    $("dlX").onclick = () => { dlg.close(); res(null); };
+    $("dlf").onsubmit = async ev => { ev.preventDefault(); const d = $("dlD").value; dlg.close(); res(await majEpisode(e.id, { deadline: d, deadline_etape: e.etape }, "Deadline enregistrée")); };
+  });
+}
+function glisser(el) {
+  let id = null;
+  el.ondragstart = ev => {
+    const c = ev.target.closest?.(".card[draggable]"); if (!c) return;
+    id = +c.dataset.ep; ev.dataTransfer.effectAllowed = "move"; ev.dataTransfer.setData("text/plain", String(id));
+    requestAnimationFrame(() => c.classList.add("drag"));
+    el.querySelectorAll("[data-bloc]").forEach(k => k.classList.toggle("no", !DEPOT[k.dataset.bloc] || c.closest("[data-bloc]") === k));
+  };
+  el.ondragend = () => { id = null; el.querySelectorAll(".drag,.over,.no").forEach(x => x.classList.remove("drag", "over", "no")); };
+  el.ondragover = ev => {
+    const k = ev.target.closest?.("[data-bloc]"); if (!k || id === null || k.classList.contains("no")) return;
+    ev.preventDefault(); ev.dataTransfer.dropEffect = "move";
+    el.querySelectorAll("[data-bloc].over").forEach(x => x !== k && x.classList.remove("over")); k.classList.add("over");
+  };
+  el.ondragleave = ev => { const k = ev.target.closest?.("[data-bloc]"); if (k && !k.contains(ev.relatedTarget)) k.classList.remove("over"); };
+  el.ondrop = async ev => {
+    const k = ev.target.closest?.("[data-bloc]"); if (!k || id === null || k.classList.contains("no")) return;
+    ev.preventDefault();
+    const e = ep(id); id = null;
+    el.querySelectorAll(".over,.no,.drag").forEach(x => x.classList.remove("over", "no", "drag"));
+    if (e && await DEPOT[k.dataset.bloc](e)) app.refresh();
+  };
+}
+
 function carte(e, k) {
   const v = dernierEnvoi(e.id), d = deadlineEnCours(e);
   let s = "";
@@ -35,7 +77,7 @@ function carte(e, k) {
   if (k === "ret" && isProd()) s = `<span class="who">${e.qui_retravaille ? "→ " + esc(auteurNom(e.qui_retravaille)) : "Personne n'est assigné"}</span>`;
   if (k === "lec") s = `<span class="who">${v?.envoye_le ? "depuis " + days(v.envoye_le) + " j" : "date d'envoi inconnue"}</span>`;
   if (k === "cor") s = `<span class="who">${esc(flags(e)[0])}</span>`;
-  return `<button class="card" data-ep="${e.id}"><div class="t">${esc(e.titre)}</div><div class="s"><span>${esc(e.code)}</span><span>${esc(nomsAuteurs(e))}</span>${s}</div></button>`;
+  return `<button class="card" data-ep="${e.id}"${isProd() ? ' draggable="true"' : ""}><div class="t">${esc(e.titre)}</div><div class="s"><span>${esc(e.code)}</span><span>${esc(nomsAuteurs(e))}</span>${s}</div></button>`;
 }
 
 function aTraiter() {
@@ -43,7 +85,7 @@ function aTraiter() {
   const tri = (k, L) => k === "dl" ? L.sort((a, b) => deadlineEnCours(a).localeCompare(deadlineEnCours(b))) : L;
   return blocs.map(c => {
     const L = tri(c.k, visibles().filter(c.fn)), rest = L.length - 4;
-    return `<section class="col${c.hot && L.length ? " hot" : ""}"><h3>${c.h}<b>${L.length}</b></h3><p class="hint">${c.hint}</p>
+    return `<section class="col${c.hot && L.length ? " hot" : ""}" data-bloc="${c.k}"><h3>${c.h}<b>${L.length}</b></h3><p class="hint">${c.hint}</p>
       ${L.slice(0, ouvert[c.k] ? 9999 : 4).map(e => carte(e, c.k)).join("") || `<p class="hint">Rien ici.</p>`}
       ${rest > 0 ? `<button class="more" data-more="${c.k}">${ouvert[c.k] ? "Réduire" : rest === 1 ? "Voir l'autre" : `Voir les ${rest} autres`}</button>` : ""}</section>`;
   }).join("");
@@ -75,17 +117,12 @@ export function accueil(el) {
   const jour = new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
   const prenom = (S.me.nom || "").split(/\s+/)[0];
   el.innerHTML = `<header><h1>${esc(jour.charAt(0).toUpperCase() + jour.slice(1))}<small>Bonjour ${esc(prenom)} 👋</small></h1></header>
-    <h2>À traiter</h2><div class="board">${aTraiter()}</div>
-    <h2>Par étape<small class="hint" style="font-weight:400;margin-left:10px">${isFtv() ? "" : "Glisse une fiche d'une colonne à l'autre pour changer son étape."}</small></h2>
-    ${memo("cols_accueil", []).length ? `<div class="filters"><span class="hint" style="margin:0">Colonnes masquées :</span>${memo("cols_accueil", []).map(k => `<button class="btn ghost mini" data-show="${k}">+ ${ETAPE[k]}</button>`).join("")}</div>` : ""}
-    ${colonnes("accueil", visibles().filter(e => !isAuteur() || estMien(e)))}
+    <h2>À traiter${isProd() ? `<small class="hint" style="font-weight:400;margin-left:10px">Glisse une fiche dans une autre colonne pour changer son statut.</small>` : ""}</h2><div class="board">${aTraiter()}</div>
     <h2>Avancement</h2>${stats()}<div style="height:48px"></div>`;
   el.onclick = e => {
     const c = e.target.closest("[data-ep]"); if (c) return app.openFiche(+c.dataset.ep);
     const m = e.target.closest("[data-more]"); if (m) { ouvert[m.dataset.more] = !ouvert[m.dataset.more]; accueil(el); }
-    const h = e.target.closest("[data-hide]"); if (h) { garder("cols_accueil", [...memo("cols_accueil", []), h.dataset.hide]); return accueil(el); }
-    const s = e.target.closest("[data-show]"); if (s) { garder("cols_accueil", memo("cols_accueil", []).filter(k => k !== s.dataset.show)); return accueil(el); }
   };
   el.onkeydown = null;
-  glisser(el);
+  if (isProd()) glisser(el);
 }

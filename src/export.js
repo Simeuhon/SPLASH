@@ -1,4 +1,4 @@
-// Export des pitchs ou des scripts d'un round, d'un jour de tournage ou d'un ensemble.
+// Export des pitchs ou des scripts d'un round, d'une session de tournage ou d'un jour de tournage.
 //   Pitchs : document à imprimer en PDF (pitch + résumé de chaque texte) ou liste Excel.
 //   Scripts : un PDF par texte (export Google Docs, il faut être connecté à Google) ou liste Excel avec les liens.
 import { S, ep, isProd, nomsAuteurs, tournageEp, versionsDe, depDe, joursPDT, sequencesDuJour } from "./store.js";
@@ -6,7 +6,6 @@ import { sb } from "./supabase.js";
 import { ETAPE, FTV, M4 } from "./labels.js";
 import { $, esc, toast, pdfGoogle } from "./ui.js";
 import { exporterCSV, horodatage } from "./versions.js";
-import { ensembles } from "./views/commun-prod.js";
 import { titreJour } from "./views/planning.js";
 
 const dernierScript = e => versionsDe(e.id).filter(v => v.type === "script").at(-1);
@@ -17,19 +16,18 @@ function selection(par, val) {
   if (par === "round") return L.filter(e => String(e.round_id) === val);
   if (par === "jour") { const ids = new Set(sequencesDuJour(+val).map(q => q.episode_id)); return L.filter(e => ids.has(e.id)); }
   if (par === "session") return L.filter(e => String(tournageEp(e.id)?.session_id) === val);
-  if (par === "ensemble") return L.filter(e => depDe(e.id)?.ensemble === val);
   return L;
 }
 const libelle = (par, val) => par === "round" ? S.rounds.find(r => String(r.id) === val)?.nom || "Round"
   : par === "session" ? S.sessions.find(x => String(x.id) === val)?.nom || "Session"
-  : par === "jour" ? titreJour(S.jours.find(j => j.id === +val)) : par === "ensemble" ? val : "Tous les textes";
+  : par === "jour" ? titreJour(S.jours.find(j => j.id === +val)) : "Tous les textes";
 
 export function fenetreExport(defaut = {}) {
-  const dlg = $("dlg"), J = isProd() ? joursPDT() : [], ENS = isProd() ? ensembles() : [];
-  const options = par => par === "round" ? S.rounds.map(r => [String(r.id), r.nom]) : par === "session" ? S.sessions.map(x => [String(x.id), x.nom]) : par === "jour" ? J.map(j => [String(j.id), titreJour(j)]) : ENS.map(x => [x, x]);
+  const dlg = $("dlg"), J = isProd() ? joursPDT() : [];
+  const options = par => par === "round" ? S.rounds.map(r => [String(r.id), r.nom]) : par === "session" ? S.sessions.map(x => [String(x.id), x.nom]) : J.map(j => [String(j.id), titreJour(j)]);
   dlg.innerHTML = `<form id="xf"><h2>Exporter</h2>
     <span class="lab">Quoi</span><div class="seg full" role="group" id="xQ"><button type="button" data-v="pitch" aria-pressed="${defaut.quoi !== "script"}">Pitchs</button><button type="button" data-v="script" aria-pressed="${defaut.quoi === "script"}">Scripts</button></div>
-    <label class="lab" for="xP">Pour</label><select id="xP"><option value="round">Un round</option>${S.sessions.length ? `<option value="session">Une session de tournage</option>` : ""}${J.length ? `<option value="jour">Un jour de tournage</option>` : ""}${ENS.length ? `<option value="ensemble">Un ensemble de tournage</option>` : ""}<option value="tous">Tous les textes</option></select>
+    <label class="lab" for="xP">Pour</label><select id="xP"><option value="round">Un round</option>${S.sessions.length ? `<option value="session">Une session de tournage</option>` : ""}${J.length ? `<option value="jour">Un jour de tournage</option>` : ""}<option value="tous">Tous les textes</option></select>
     <select id="xV" style="margin-top:8px" aria-label="Lequel"></select>
     <p class="hint" id="xN"></p>
     <span class="lab">Format</span><div id="xF"></div>

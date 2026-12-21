@@ -1,15 +1,15 @@
 // Plan de travail : jours de tournage, séquences placées, comédien·nes × jours, équipe technique.
 // Les feuilles de service partent d'un jour (vue fds.js).
 import { S, ep, interv, sequencesDe, depDe, placement, joursPDT, sequencesDuJour, creerJour, majJour, supprJour, placer, retirer, majPlacement,
-  basculerIndispo, creerTech, majTech, supprTech } from "../store.js";
+  basculerIndispo, creerTech, majTech, supprTech, creerComedien, majComedien, supprComedien } from "../store.js";
 import { POSTES } from "../labels.js";
 import { $, esc, fdl, toast } from "../ui.js";
 import { app } from "../app.js";
 import { blocVersions, brancherVersions } from "../versions.js";
-import { secondes, minutage, personnages, presents, effet, codeSeq, textesDep, ensembles } from "./commun-prod.js";
+import { secondes, minutage, personnages, presents, effet, codeSeq, textesDep, dansSession, optionsSessions, nomSession, nomsComediens } from "./commun-prod.js";
 import { fdsVue } from "./fds.js";
 
-let vue = "pdt", filtreEns = "", jourFds = null;
+let vue = "pdt", filtreSes = "", jourFds = null;
 const VUES = [["pdt", "Plan de travail"], ["fds", "Feuilles de service"], ["comediens", "Liste comédien·nes"], ["equipe", "Liste équipe"]];
 const maxJour = () => +(localStorage.getItem("splash_max_jour") || 600);  // minutage max conseillé par jour, en secondes
 const hm = t => t ? String(t).slice(0, 5).replace(":", "h") : "";
@@ -26,7 +26,7 @@ export function bilanJour(j) {
   if (j.date) gens.filter(g => S.indispos.some(i => i.comedien === g && i.date === j.date)).forEach(g => alertes.push(`${g} n'est pas disponible ce jour-là`));
   return { Q, duree, decors, gens, alertes };
 }
-const comediens = () => [...new Set(S.sequences.filter(q => placement(q.id) || depDe(q.episode_id)).flatMap(q => presents(q.id)))].sort((a, b) => a.localeCompare(b));
+const comediens = () => [...new Set([...S.comediens.map(c => c.nom), ...S.sequences.filter(q => placement(q.id) || depDe(q.episode_id)).flatMap(q => presents(q.id))])].sort((a, b) => a.localeCompare(b));
 
 function contenuPDT() {
   const J = joursPDT();
@@ -54,7 +54,7 @@ export function planning(el) {
 // ---------- Plan de travail ----------
 function vuePDT(C, el) {
   const J = joursPDT();
-  const pool = textesDep().filter(e => !filtreEns || depDe(e.id)?.ensemble === filtreEns)
+  const pool = textesDep().filter(e => dansSession(e, filtreSes))
     .map(e => ({ e, Q: sequencesDe(e.id).filter(q => !placement(q.id)) })).filter(x => x.Q.length);
   const carte = q => { const e = ep(q.episode_id);
     return `<div class="pc" draggable="true" data-seq="${q.id}" tabindex="0" title="Cliquer pour l'horaire ou changer de jour">
@@ -67,8 +67,8 @@ function vuePDT(C, el) {
       <label class="hint">Minutage conseillé par jour <input type="text" id="maxJ" value="${minutage(maxJour())}" style="width:70px"></label>
       <span class="hint">Glisse les séquences dans les jours, ou clique une séquence pour la placer.</span></div>
     <div class="pdt"><section class="pool" data-drop="pool"><h3>À placer <small>${pool.reduce((t, x) => t + x.Q.length, 0)} séq.</small></h3>
-      <select id="pEns" aria-label="Ensemble"><option value="">Tous les ensembles</option>${ensembles().map(x => `<option${x === filtreEns ? " selected" : ""}>${esc(x)}</option>`).join("")}</select>
-      ${pool.map(({ e, Q }) => `<div class="pg"><div class="pgt">${esc(e.code)} · ${esc(e.titre)}<span class="hint">${esc(depDe(e.id)?.ensemble || "")}</span></div>${Q.map(carte).join("")}</div>`).join("")
+      <select id="pEns" aria-label="Session de tournage">${optionsSessions(filtreSes)}</select>
+      ${pool.map(({ e, Q }) => `<div class="pg"><div class="pgt">${esc(e.code)} · ${esc(e.titre)}<span class="hint">${esc(nomSession(e.id))}</span></div>${Q.map(carte).join("")}</div>`).join("")
         || `<p class="hint">Tout est placé. Les textes apparaissent ici une fois dépouillés.</p>`}</section>
     <div class="jours">${J.map(j => { const b = bilanJour(j);
       return `<section class="jour" data-drop="${j.id}"><div class="jt"><h3>${esc(titreJour(j))}</h3><button class="btn ghost mini" data-editj="${j.id}">Modifier</button></div>
@@ -81,7 +81,7 @@ function vuePDT(C, el) {
   brancherVersions(C, { type: "pdt", cle: "pdt", contenu: contenuPDT });
   const done = async r => { if (r) await app.refresh(); };
   $("addJ").onclick = () => editerJour(null, done);
-  $("pEns").onchange = ev => { filtreEns = ev.target.value; planning(el); };
+  $("pEns").onchange = ev => { filtreSes = ev.target.value; planning(el); };
   $("maxJ").onchange = ev => { const m = /^(\d+)\s*['’:]?\s*(\d{1,2})?/.exec(ev.target.value); if (m) { localStorage.setItem("splash_max_jour", +m[1] * 60 + +(m[2] || 0)); planning(el); } };
   C.onclick = ev => {
     const t = ev.target;
@@ -153,13 +153,44 @@ function editerPlacement(sid, done) {
 function vueComediens(C, el) {
   const J = joursPDT(), G = comediens(), B = new Map(J.map(j => [j.id, bilanJour(j)]));
   const roles = c => [...new Set(S.sequences.flatMap(q => [...presents(q.id).includes(c) ? [ep(q.episode_id)?.titre] : []]))].filter(Boolean);
+  const fiche = c => S.comediens.find(x => x.nom === c);
+  const champ = (c, f, type = "text") => { const x = fiche(c); return `<td class="ed"><input type="${type}" data-c="${esc(c)}" data-f="${f}" value="${esc(x?.[f] || "")}" aria-label="${f}"></td>`; };
   C.innerHTML = `<p class="hint">● = tourne ce jour-là · ✕ = pas disponible (clique une case vide pour noter une indisponibilité). Une case rouge = convoqué·e alors qu'indisponible.</p>
-    <div class="tbl large-tbl"><table class="doc cj"><thead><tr><th>Comédien·ne</th><th>Textes</th>${J.map(j => `<th title="${esc(j.lieu || "")}">${esc(titreJour(j))}</th>`).join("")}<th>Jours</th></tr></thead><tbody>
-    ${G.map(c => { let n = 0; return `<tr><td><b>${esc(c)}</b></td><td class="hint">${esc(roles(c).join(", "))}</td>${J.map(j => {
+    <div class="tbl large-tbl"><table class="doc cj"><thead><tr><th>Comédien·ne</th><th>Téléphone</th><th>Email</th><th>Agent</th><th>Textes</th>${J.map(j => `<th title="${esc(j.lieu || "")}">${esc(titreJour(j))}</th>`).join("")}<th>Jours</th><th></th></tr></thead><tbody>
+    ${G.map(c => { let n = 0; const x = fiche(c); return `<tr><td><b>${esc(c)}</b></td>${champ(c, "telephone", "tel")}${champ(c, "email", "email")}${champ(c, "agent")}<td class="hint">${esc(roles(c).join(", "))}</td>${J.map(j => {
       const la = B.get(j.id).gens.includes(c), ind = j.date && S.indispos.some(i => i.comedien === c && i.date === j.date); if (la) n++;
-      return `<td class="cjc${la && ind ? " ko" : ""}"${j.date && !la ? ` data-ind="${esc(c)}" data-date="${j.date}" data-on="${ind ? "" : 1}" title="${ind ? "Retirer l'indisponibilité" : "Noter une indisponibilité"}"` : ""}>${la ? "●" : ind ? "✕" : ""}</td>`; }).join("")}<td><b>${n}</b></td></tr>`; }).join("")
-      || `<tr><td colspan="${J.length + 3}" class="hint">Les comédien·nes apparaissent dès que les rôles sont dépouillés.</td></tr>`}</tbody></table></div>`;
-  C.onclick = async ev => { const t = ev.target.closest("[data-ind]"); if (t && await basculerIndispo(t.dataset.ind, t.dataset.date, !!t.dataset.on)) app.refresh(); };
+      return `<td class="cjc${la && ind ? " ko" : ""}"${j.date && !la ? ` data-ind="${esc(c)}" data-date="${j.date}" data-on="${ind ? "" : 1}" title="${ind ? "Retirer l'indisponibilité" : "Noter une indisponibilité"}"` : ""}>${la ? "●" : ind ? "✕" : ""}</td>`; }).join("")}<td><b>${n}</b></td>
+      <td>${x && !roles(c).length ? `<button class="x-del" data-delc="${x.id}" aria-label="Retirer de la liste" title="Retirer de la liste">×</button>` : ""}</td></tr>`; }).join("")
+      || `<tr><td colspan="${J.length + 7}" class="hint">Aucun·e comédien·ne pour l'instant.</td></tr>`}</tbody></table></div>
+    <button class="btn" id="cAdd" style="margin-top:12px">+ Ajouter un·e comédien·ne</button>`;
+  const done = async r => { if (r) await app.refresh(); };
+  C.onclick = async ev => {
+    const t = ev.target.closest("[data-ind]"); if (t) return done(await basculerIndispo(t.dataset.ind, t.dataset.date, !!t.dataset.on));
+    if (ev.target.dataset.delc) return done(await supprComedien(+ev.target.dataset.delc));
+    if (ev.target.id === "cAdd") nouveauComedien(done);
+  };
+  C.onchange = async ev => {
+    const t = ev.target; if (!t.dataset.c) return;
+    const x = fiche(t.dataset.c), v = t.value.trim() || null;
+    done(x ? await majComedien(x.id, { [t.dataset.f]: v }) : await creerComedien({ nom: t.dataset.c, [t.dataset.f]: v }));
+  };
+}
+function nouveauComedien(done) {
+  const dlg = $("dlg");
+  dlg.innerHTML = `<form id="cf"><h2>Ajouter un·e comédien·ne</h2>
+    <label class="lab" for="cN">Nom</label><input type="text" id="cN" style="width:100%" required>
+    <label class="lab" for="cT">Téléphone</label><input type="tel" id="cT" style="width:100%">
+    <label class="lab" for="cE">Email</label><input type="email" id="cE" style="width:100%">
+    <label class="lab" for="cA">Agent</label><input type="text" id="cA" style="width:100%">
+    <div class="row" style="justify-content:flex-end;margin-top:16px"><button type="button" class="btn ghost" id="cX">Annuler</button><button class="btn">Ajouter</button></div></form>`;
+  dlg.showModal(); $("cN").focus();
+  $("cX").onclick = () => dlg.close();
+  $("cf").onsubmit = async ev => {
+    ev.preventDefault(); const nom = $("cN").value.trim();
+    if (nomsComediens().some(n => n.toLowerCase() === nom.toLowerCase())) return toast("Ce nom est déjà dans la liste", true);
+    const r = await creerComedien({ nom, telephone: $("cT").value.trim() || null, email: $("cE").value.trim() || null, agent: $("cA").value.trim() || null });
+    dlg.close(); done(r);
+  };
 }
 
 // ---------- Liste des feuilles de service ----------
@@ -181,11 +212,24 @@ function vueEquipe(C) {
     ${L.map(t => `<tr><td><input type="text" data-t="${t.id}" data-f="nom" value="${esc(t.nom)}"></td><td><input type="text" data-t="${t.id}" data-f="poste" value="${esc(t.poste)}"></td>
       <td><select data-t="${t.id}" data-f="service"><option value="">—</option>${opt(t.service)}</select></td><td><input type="tel" data-t="${t.id}" data-f="telephone" value="${esc(t.telephone || "")}"></td>
       <td><input type="email" data-t="${t.id}" data-f="email" value="${esc(t.email || "")}"></td><td><button class="x-del" data-del="${t.id}" aria-label="Retirer">×</button></td></tr>`).join("")}
-    <tr class="add"><td><input type="text" id="tN" placeholder="Nom"></td><td><input type="text" id="tP" placeholder="Régisseur général"></td><td><select id="tS"><option value="">—</option>${opt("")}</select></td>
-      <td><input type="tel" id="tT" placeholder="06…"></td><td><input type="email" id="tE"></td><td><button class="btn mini" id="tAdd">Ajouter</button></td></tr></tbody></table></div>`;
+    ${L.length ? "" : `<tr><td colspan="6" class="hint">Personne pour l'instant.</td></tr>`}</tbody></table></div>
+    <button class="btn" id="tAdd" style="margin-top:12px">+ Ajouter une personne</button>`;
   const done = async r => { if (r) await app.refresh(); };
-  $("tAdd").onclick = async () => { if (!$("tN").value.trim() || !$("tP").value.trim()) return toast("Nom et poste obligatoires", true);
-    done(await creerTech({ nom: $("tN").value.trim(), poste: $("tP").value.trim(), service: $("tS").value || null, telephone: $("tT").value.trim() || null, email: $("tE").value.trim() || null, ordre: L.length })); };
+  $("tAdd").onclick = () => {
+    const dlg = $("dlg");
+    dlg.innerHTML = `<form id="tf"><h2>Ajouter à l'équipe</h2>
+      <label class="lab" for="tN">Nom</label><input type="text" id="tN" style="width:100%" required>
+      <label class="lab" for="tP">Poste</label><input type="text" id="tP" style="width:100%" required placeholder="Régisseur général">
+      <label class="lab" for="tS">Service</label><select id="tS"><option value="">—</option>${opt("")}</select>
+      <label class="lab" for="tT">Téléphone</label><input type="tel" id="tT" style="width:100%">
+      <label class="lab" for="tE">Email</label><input type="email" id="tE" style="width:100%">
+      <div class="row" style="justify-content:flex-end;margin-top:16px"><button type="button" class="btn ghost" id="tX">Annuler</button><button class="btn">Ajouter</button></div></form>`;
+    dlg.showModal(); $("tN").focus();
+    $("tX").onclick = () => dlg.close();
+    $("tf").onsubmit = async ev => { ev.preventDefault();
+      const r = await creerTech({ nom: $("tN").value.trim(), poste: $("tP").value.trim(), service: $("tS").value || null, telephone: $("tT").value.trim() || null, email: $("tE").value.trim() || null, ordre: L.length });
+      dlg.close(); done(r); };
+  };
   C.onchange = async ev => { const t = ev.target; if (t.dataset.t) done(await majTech(+t.dataset.t, { [t.dataset.f]: t.value.trim() || null })); };
   C.onclick = async ev => { if (ev.target.dataset.del) done(await supprTech(+ev.target.dataset.del)); };
 }

@@ -6,7 +6,7 @@ import { run, today } from "./ui.js";
 export const S = {
   me: null, profils: [], auteurs: [], liens: [], rounds: [], episodes: [], envois: [], notes: [], versions: [],
   tournages: [], sessions: [], intervenants: [], sequences: [], elements: [], invitations: [],
-  depouillements: [], jours: [], plan: [], indispos: [], equipeTech: [], fds: [], documents: [],
+  depouillements: [], jours: [], plan: [], indispos: [], equipeTech: [], comediens: [], fds: [], documents: [],
 };
 const TABLES = {
   profils: ["profils", "nom"], auteurs: ["auteurs", "nom"], liens: ["episode_auteurs"], rounds: ["rounds", "id"],
@@ -14,10 +14,10 @@ const TABLES = {
   tournages: ["tournages"], sessions: ["sessions_tournage", "date_debut"], intervenants: ["intervenants", "nom"],
   sequences: ["sequences", "numero"], elements: ["elements", "id"], invitations: ["invitations", "id"],
   depouillements: ["depouillements"], jours: ["jours_tournage", "date"], plan: ["plan_sequences", "ordre"], indispos: ["indispos"],
-  equipeTech: ["equipe_tech", "ordre"], fds: ["fds"], documents: ["documents", "numero"],
+  equipeTech: ["equipe_tech", "ordre"], comediens: ["comediens", "nom"], fds: ["fds"], documents: ["documents", "numero"],
 };
 // Tables réservées à la prod : on ne les demande pas pour les autres profils.
-const PROD_SEULE = ["jours", "plan", "indispos", "equipeTech", "fds", "documents"];
+const PROD_SEULE = ["jours", "plan", "indispos", "comediens", "equipeTech", "fds", "documents"];
 
 export async function loadMe() {
   const { data: { session } } = await sb.auth.getSession();
@@ -147,6 +147,14 @@ export const retirer = sequence_id => run(sb.from("plan_sequences").delete().eq(
 export const basculerIndispo = (comedien, date, on) => run(on ? sb.from("indispos").insert({ comedien, date }) : sb.from("indispos").delete().match({ comedien, date }));
 export const creerTech = row => run(sb.from("equipe_tech").insert(row), "Ajouté");
 export const majTech = (id, patch) => run(sb.from("equipe_tech").update(patch).eq("id", id), "Enregistré");
+export const creerComedien = row => run(sb.from("comediens").insert(row), "Comédien·ne ajouté·e");
+export const majComedien = (id, patch) => run(sb.from("comediens").update(patch).eq("id", id), "Enregistré");
+export const supprComedien = id => run(sb.from("comediens").delete().eq("id", id), "Retiré de la liste");
+// Ajoute à la liste un nom saisi au dépouillement s'il n'y est pas encore.
+export async function connaitreComedien(nom) {
+  const n = (nom || "").trim(); if (!n || S.comediens.some(c => c.nom.toLowerCase() === n.toLowerCase())) return true;
+  return run(sb.from("comediens").insert({ nom: n }));
+}
 export const supprTech = id => run(sb.from("equipe_tech").delete().eq("id", id), "Retiré");
 export const majFds = (jour_id, patch) => run(sb.from("fds").upsert({ jour_id, ...patch }, { onConflict: "jour_id" }), "Enregistré");
 export const enregistrerVersion = row => run(sb.from("documents").insert({ ...row, numero: 0 }).select().single(), "Version enregistrée");

@@ -14,7 +14,7 @@ import { fiche, fermerFiche, ficheOuverte } from "./views/fiche.js";
 import { depouillement } from "./views/depouillement.js";
 import { planning } from "./views/planning.js";
 
-const PROD = [["accueil", "Accueil"], ["scripts", "Scripts"], ["ftv", "FTV"], ["depouillement", "Dépouillement"], ["planning", "Planning"], ["equipe", "Équipe"]];
+const PROD = [["accueil", "Accueil"], ["scripts", "Scripts"], ["ftv", "FTV"], ["depouillement", "Dépouillement"], ["planning", "Planning"], ["equipe", "Admin"]];
 const TABS = {
   admin: PROD,
   prod: PROD,
