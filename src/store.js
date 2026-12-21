@@ -6,7 +6,7 @@ import { run, today } from "./ui.js";
 export const S = {
   me: null, profils: [], auteurs: [], liens: [], rounds: [], episodes: [], envois: [], notes: [], versions: [],
   tournages: [], sessions: [], intervenants: [], sequences: [], elements: [], invitations: [],
-  depouillements: [], jours: [], plan: [], indispos: [], equipeTech: [], comediens: [], fds: [], documents: [],
+  depouillements: [], jours: [], plan: [], indispos: [], equipeTech: [], comediens: [], fds: [], documents: [], contactsInterv: [],
 };
 const TABLES = {
   profils: ["profils", "nom"], auteurs: ["auteurs", "nom"], liens: ["episode_auteurs"], rounds: ["rounds", "id"],
@@ -15,9 +15,10 @@ const TABLES = {
   sequences: ["sequences", "numero"], elements: ["elements", "id"], invitations: ["invitations", "id"],
   depouillements: ["depouillements"], jours: ["jours_tournage", "date"], plan: ["plan_sequences", "ordre"], indispos: ["indispos"],
   equipeTech: ["equipe_tech", "ordre"], comediens: ["comediens", "nom"], fds: ["fds"], documents: ["documents", "numero"],
+  contactsInterv: ["intervenant_contacts"],
 };
 // Tables réservées à la prod : on ne les demande pas pour les autres profils.
-const PROD_SEULE = ["jours", "plan", "indispos", "comediens", "equipeTech", "fds", "documents"];
+const PROD_SEULE = ["jours", "plan", "indispos", "comediens", "equipeTech", "fds", "documents", "contactsInterv"];
 
 export async function loadMe() {
   const { data: { session } } = await sb.auth.getSession();
@@ -166,7 +167,18 @@ export const majProfil = (id, patch, msg = "Profil mis à jour") => run(sb.from(
 export const lierCompte = (auteur_id, profil_id) => run(sb.from("auteurs").update({ profil_id }).eq("id", auteur_id), profil_id ? "Compte lié" : "Compte délié");
 export const creerAuteur = nom => run(sb.from("auteurs").insert({ nom }), "Profil d'auteur·e créé");
 export const renommerAuteur = (id, nom) => run(sb.from("auteurs").update({ nom }).eq("id", id), "Enregistré");
-export const creerIntervenant = row => run(sb.from("intervenants").insert(row), "Ajouté");
+export const creerIntervenant = row => run(sb.from("intervenants").insert(row).select().single(), "Ajouté");
+export const majIntervenant = (id, patch) => run(sb.from("intervenants").update(patch).eq("id", id), "Enregistré");
+export const supprIntervenant = id => run(sb.from("intervenants").delete().eq("id", id)
+  .then(r => r.error?.code === "23503" ? { error: new Error("cette personne est réal d'une session ou d'un texte : retire-la d'abord") } : r), "Retiré");
+// Coordonnées d'un réal / intervenant (table réservée à la prod) ; recopiées dans l'équipe technique si la personne y est.
+export const contactInterv = id => S.contactsInterv.find(c => c.intervenant_id === id) || {};
+export const majContactInterv = (intervenant_id, patch) => run(sb.from("intervenant_contacts").upsert({ intervenant_id, ...contactInterv(intervenant_id), ...patch }, { onConflict: "intervenant_id" }), "Enregistré");
+// Le « même » : fiche d'équipe liée à un réal, réal lié à un·e auteur·e.
+export const techDe = intervId => S.equipeTech.find(t => t.intervenant_id === intervId);
+export const intervDeAuteur = auteurId => S.intervenants.find(i => i.auteur_id === auteurId);
+export const creerTechRetour = row => run(sb.from("equipe_tech").insert(row).select().single(), "Ajouté à l'équipe technique");
+export const creerAuteurRetour = nom => run(sb.from("auteurs").insert({ nom }).select().single(), "Profil d'auteur·e créé");
 
 // ---------- Invitations ----------
 // Admin : tous profils ; prod : auteur·es et FTV (fonction Netlify « inviter »).
@@ -184,6 +196,36 @@ async function fonction(nom, corps, okMsg) {
     return { data: body };
   })(), okMsg);
 }
+// Appel brut d'une fonction Netlify (GET, DELETE…) : renvoie { ok, body }.
+export async function appelFonction(nom, method = "GET", corps) {
+  const { data: { session } } = await sb.auth.getSession();
+  try {
+    const r = await fetch("/.netlify/functions/" + nom, { method, headers: { "content-type": "application/json", authorization: "Bearer " + session?.access_token }, body: corps ? JSON.stringify(corps) : undefined });
+    return { ok: r.ok, status: r.status, body: await r.json().catch(() => ({})) };
+  } catch (e) { return { ok: false, body: { error: e.message } }; }
+}
+// ---------- Assistant IA (propose, la prod valide) ----------
+export const iaEnregistrerCle = cle => fonction("ia-cle", { cle }, "Clé enregistrée et vérifiée");
+export async function demanderAssistant(type, episode_id, parametres) {
+  const d = await run(sb.from("assistant_demandes").insert({ type, episode_id: episode_id || null, parametres }).select().single());
+  if (!d) return null;
+  const { data: { session } } = await sb.auth.getSession();
+  // Fonction d'arrière-plan : réponse 202 immédiate, le résultat arrive dans la demande.
+  fetch("/.netlify/functions/assistant-background", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + session?.access_token }, body: JSON.stringify({ demande: d.id }) })
+    .then(r => { if (!r.ok && r.status !== 202) majDemande(d.id, { statut: "erreur", erreur: "Fonction assistant injoignable (" + r.status + ")" }); });
+  return d;
+}
+export const lireDemande = async id => (await sb.from("assistant_demandes").select("*").eq("id", id).maybeSingle()).data;
+export async function derniereDemande(type, episode_id) {
+  let q = sb.from("assistant_demandes").select("*").eq("type", type).in("statut", ["en_cours", "pret", "erreur"]).eq("cree_par", S.me.id);
+  if (episode_id) q = q.eq("episode_id", episode_id);
+  return (await q.order("cree_le", { ascending: false }).limit(1)).data?.[0] || null;
+}
+export const majDemande = (id, patch) => run(sb.from("assistant_demandes").update(patch).eq("id", id));
+export const insererSequences = rows => run(sb.from("sequences").insert(rows).select());
+export const insererElements = rows => rows.length ? run(sb.from("elements").insert(rows)) : true;
+export const placerPlusieurs = rows => rows.length ? run(sb.from("plan_sequences").upsert(rows, { onConflict: "sequence_id" }), "Plan de travail mis à jour") : true;
+
 export const envoyerInvitation = id => fonction("inviter", { id }, "Invitation envoyée");
 export const prevenirAdmins = id => fonction("demande", { id }, "Demande transmise aux admins");
 export const supprimerCompte = id => fonction("supprimer", { id }, "Compte supprimé");

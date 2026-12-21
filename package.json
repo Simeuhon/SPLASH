@@ -9,6 +9,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.23.0",
     "@supabase/supabase-js": "^2.120.1",
     "nodemailer": "^6.10.1"
   },

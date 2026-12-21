@@ -5,6 +5,7 @@ import { CAT } from "../labels.js";
 import { $, esc, toast } from "../ui.js";
 import { app } from "../app.js";
 import { fenetreExport } from "../export.js";
+import { assistantDepouillement } from "../assistant.js";
 import { blocVersions, brancherVersions, horodatage } from "../versions.js";
 import { secondes, minutage, versIntervalle, elts, libelles, personnages, dureeTexte, statuts, versionDep, textesDep, famillesDecor, lieux, triNum,
   nomSession, sessionDe, dansSession, libelleSession, optionsSessions, nomsComediens } from "./commun-prod.js";
@@ -203,7 +204,7 @@ function rendreTexte(C) {
   const spec = { type: "depouillement", cle: "dep:" + e.id, contenu: () => contenuTexte(e.id) };
   C.innerHTML = `<div class="deptete">
     <select id="dTxt" aria-label="Texte">${T.map(x => `<option value="${x.id}"${x.id === e.id ? " selected" : ""}>${esc(x.code)} · ${esc(x.titre)}${sequencesDe(x.id).length ? " ✓" : ""}</option>`).join("")}</select>
-    <button class="btn ghost mini" id="dFiche">Fiche du texte</button>
+    <button class="btn ghost mini" id="dFiche">Fiche du texte</button><button class="btn mini ia" id="dIA" title="L'assistant lit le script et propose un dépouillement">✨ Assistant</button>
     <span class="hint">${T.length > 1 ? `${T.findIndex(x => x.id === e.id) + 1} / ${T.length} · ` : ""}${Q.length} séquence${Q.length > 1 ? "s" : ""} · ${minutage(dureeTexte(e.id)) || "durée à saisir"} · ${statuts(e)}${d.maj_le ? " · modifié le " + horodatage(d.maj_le) : ""}</span></div>
     ${blocVersions(spec)}
     ${plusRecente ? `<div class="warn">⚠ Le dépouillement porte sur la V${vd.numero}, mais une version plus récente du texte existe (V${V.at(-1).numero}). À revoir.</div>` : ""}
@@ -221,6 +222,7 @@ function rendreTexte(C) {
   const done = async r => { if (r) await app.refresh(); };
   $("dTxt").onchange = ev => { courant = +ev.target.value; saisie = null; app.rerender(); };
   $("dFiche").onclick = () => app.openFiche(e.id);
+  $("dIA").onclick = () => assistantDepouillement(e.id);
   $("addSeq").onclick = async () => done(await creerSequence({ episode_id: e.id, numero: String(prochainNum(Q)), int_ext: "INT", jour_nuit: "JOUR" }));
   C.querySelector("[data-add]")?.focus();
   C.onchange = async ev => {

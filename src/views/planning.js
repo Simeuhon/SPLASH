@@ -6,8 +6,9 @@ import { POSTES } from "../labels.js";
 import { $, esc, fdl, toast } from "../ui.js";
 import { app } from "../app.js";
 import { blocVersions, brancherVersions } from "../versions.js";
-import { secondes, minutage, personnages, presents, effet, codeSeq, textesDep, dansSession, optionsSessions, nomSession, nomsComediens } from "./commun-prod.js";
+import { secondes, minutage, personnages, presents, effet, codeSeq, textesDep, dansSession, optionsSessions, nomSession, nomsComediens, libelleSession } from "./commun-prod.js";
 import { fdsVue } from "./fds.js";
+import { assistantPlanning } from "../assistant.js";
 
 let vue = "pdt", filtreSes = "", jourFds = null;
 const VUES = [["pdt", "Plan de travail"], ["fds", "Feuilles de service"], ["comediens", "Liste comédien·nes"], ["equipe", "Liste équipe"]];
@@ -63,7 +64,7 @@ function vuePDT(C, el) {
       <div class="pc3">${esc(effet(q))}${q.decor ? " · " + esc(q.decor) : ""}</div>
       ${presents(q.id).length ? `<div class="pc3">${esc(presents(q.id).join(", "))}</div>` : ""}${q.horaire ? `<span class="chip cE">${esc(q.horaire)}</span>` : ""}</div>`; };
   C.innerHTML = blocVersions({ type: "pdt", cle: "pdt", contenu: contenuPDT }) + `
-    <div class="tools" style="margin:8px 0 12px"><button class="btn" id="addJ">+ Jour de tournage</button>
+    <div class="tools" style="margin:8px 0 12px"><button class="btn" id="addJ">+ Jour de tournage</button><button class="btn ia" id="pIA" title="L'assistant propose une répartition des séquences dans les jours">✨ Proposer avec l'assistant</button>
       <label class="hint">Minutage conseillé par jour <input type="text" id="maxJ" value="${minutage(maxJour())}" style="width:70px"></label>
       <span class="hint">Glisse les séquences dans les jours, ou clique une séquence pour la placer.</span></div>
     <div class="pdt"><section class="pool" data-drop="pool"><h3>À placer <small>${pool.reduce((t, x) => t + x.Q.length, 0)} séq.</small></h3>
@@ -81,6 +82,7 @@ function vuePDT(C, el) {
   brancherVersions(C, { type: "pdt", cle: "pdt", contenu: contenuPDT });
   const done = async r => { if (r) await app.refresh(); };
   $("addJ").onclick = () => editerJour(null, done);
+  $("pIA").onclick = () => assistantPlanning({ session: filtreSes, maxJour: maxJour(), libelleSession: libelleSession(filtreSes) });
   $("pEns").onchange = ev => { filtreSes = ev.target.value; planning(el); };
   $("maxJ").onchange = ev => { const m = /^(\d+)\s*['’:]?\s*(\d{1,2})?/.exec(ev.target.value); if (m) { localStorage.setItem("splash_max_jour", +m[1] * 60 + +(m[2] || 0)); planning(el); } };
   C.onclick = ev => {
@@ -208,11 +210,12 @@ function vueEquipe(C) {
   const L = S.equipeTech.slice().sort((a, b) => POSTES.indexOf(a.service) - POSTES.indexOf(b.service) || a.ordre - b.ordre || a.nom.localeCompare(b.nom));
   const opt = v => POSTES.map(p => `<option${p === v ? " selected" : ""}>${p}</option>`).join("");
   C.innerHTML = `<p class="hint">Les contacts qui apparaissent sur les feuilles de service. Visible par la prod uniquement.</p>
-    <div class="tbl"><table class="doc"><thead><tr><th>Nom</th><th>Poste</th><th>Service</th><th>Téléphone</th><th>Email</th><th></th></tr></thead><tbody>
+    <div class="tbl"><table class="doc"><thead><tr><th>Nom</th><th>Poste</th><th>Service</th><th>Téléphone</th><th>Email</th><th title="Même personne que dans Admin › Réals et intervenants">Fiche réal / intervenant</th><th></th></tr></thead><tbody>
     ${L.map(t => `<tr><td><input type="text" data-t="${t.id}" data-f="nom" value="${esc(t.nom)}"></td><td><input type="text" data-t="${t.id}" data-f="poste" value="${esc(t.poste)}"></td>
       <td><select data-t="${t.id}" data-f="service"><option value="">—</option>${opt(t.service)}</select></td><td><input type="tel" data-t="${t.id}" data-f="telephone" value="${esc(t.telephone || "")}"></td>
-      <td><input type="email" data-t="${t.id}" data-f="email" value="${esc(t.email || "")}"></td><td><button class="x-del" data-del="${t.id}" aria-label="Retirer">×</button></td></tr>`).join("")}
-    ${L.length ? "" : `<tr><td colspan="6" class="hint">Personne pour l'instant.</td></tr>`}</tbody></table></div>
+      <td><input type="email" data-t="${t.id}" data-f="email" value="${esc(t.email || "")}"></td>
+      <td><select data-t="${t.id}" data-f="intervenant_id" aria-label="Fiche réal ou intervenant liée"><option value="">—</option>${S.intervenants.filter(i => i.id === t.intervenant_id || !S.equipeTech.some(x => x.intervenant_id === i.id)).map(i => `<option value="${i.id}"${i.id === t.intervenant_id ? " selected" : ""}>${esc(i.nom)}</option>`).join("")}</select></td><td><button class="x-del" data-del="${t.id}" aria-label="Retirer">×</button></td></tr>`).join("")}
+    ${L.length ? "" : `<tr><td colspan="7" class="hint">Personne pour l'instant.</td></tr>`}</tbody></table></div>
     <button class="btn" id="tAdd" style="margin-top:12px">+ Ajouter une personne</button>`;
   const done = async r => { if (r) await app.refresh(); };
   $("tAdd").onclick = () => {
@@ -230,6 +233,11 @@ function vueEquipe(C) {
       const r = await creerTech({ nom: $("tN").value.trim(), poste: $("tP").value.trim(), service: $("tS").value || null, telephone: $("tT").value.trim() || null, email: $("tE").value.trim() || null, ordre: L.length });
       dlg.close(); done(r); };
   };
-  C.onchange = async ev => { const t = ev.target; if (t.dataset.t) done(await majTech(+t.dataset.t, { [t.dataset.f]: t.value.trim() || null })); };
+  C.onchange = async ev => { const t = ev.target; if (!t.dataset.t) return;
+    const v = t.dataset.f === "intervenant_id" ? (+t.value || null) : t.value.trim() || null;
+    // Lier une ligne à une fiche : la ligne prend le nom de la fiche, et les coordonnées remplies de part et d'autre se complètent.
+    if (t.dataset.f === "intervenant_id" && v) { const i = S.intervenants.find(x => x.id === v), x = S.equipeTech.find(y => y.id === +t.dataset.t), c = S.contactsInterv.find(y => y.intervenant_id === v) || {};
+      return done(await majTech(x.id, { intervenant_id: v, nom: i.nom, telephone: x.telephone || c.telephone || null, email: x.email || c.email || null })); }
+    done(await majTech(+t.dataset.t, { [t.dataset.f]: v })); };
   C.onclick = async ev => { if (ev.target.dataset.del) done(await supprTech(+ev.target.dataset.del)); };
 }
