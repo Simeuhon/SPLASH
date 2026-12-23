@@ -89,6 +89,7 @@ const ECRITURE = ["idee", "pitch", "script"];
 // Qui peut glisser cette fiche vers cette étape ?
 export const peutDeplacer = (e, vers) => isProd() || (isAuteur() && estMien(e) && ECRITURE.includes(e.etape) && (!vers || ECRITURE.includes(vers)));
 export const flags = e => {
+  if (e.etape === "refuse") return [];
   const f = [];
   if (e.etape !== "idee" && e.statut_m4 === "a_definir") f.push("Statut M4 à définir");
   if (e.etape === "script" && !e.lien_gdoc && !versionsDe(e.id).length) f.push("Script sans lien Google Doc");

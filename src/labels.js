@@ -1,7 +1,7 @@
 // Libellés et couleurs des valeurs de la base.
 export const M4 = { a_definir: "À définir", accepte: "Accepté", a_retravailler: "À retravailler", refuse: "Refusé", pas_presente: "Pas présenté" };
 export const FTV = { pas_envoye: "Pas envoyé", envoye: "Envoyé", en_lecture: "En lecture", accepte: "Accepté", a_retravailler: "À retravailler", pour_plus_tard: "Pour plus tard", refuse: "Refusé" };
-export const ETAPE = { idee: "Idée", pitch: "Pitch", script: "Script", a_tourner: "À tourner", montage: "Montage", diffuse: "Diffusé" };
+export const ETAPE = { idee: "Idée", pitch: "Pitch", script: "Script", a_tourner: "À tourner", montage: "Montage", diffuse: "Diffusé", refuse: "Refusé" };
 export const ETAPES = Object.keys(ETAPE);  // ordre des colonnes
 export const ROLE = { admin: "Admin", prod: "Prod M4", auteur: "Auteur·e", ftv: "FTV" };
 export const INVIT = { demandee: "Demandée", envoyee: "Envoyée", acceptee: "Acceptée", refusee: "Refusée", annulee: "Annulée" };

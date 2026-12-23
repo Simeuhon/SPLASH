@@ -89,7 +89,7 @@ function aTraiter() {
   const blocs = BLOCS[isProd() ? "prod" : isAuteur() ? "auteur" : "ftv"];
   const ordre = blocs.slice().sort((a, b) => PRIORITE.indexOf(a.k) - PRIORITE.indexOf(b.k));
   const place = new Map();
-  visibles().forEach(e => { const c = ordre.find(c => c.fn(e)); if (c) place.set(e.id, c.k); });
+  visibles().filter(e => e.etape !== "refuse").forEach(e => { const c = ordre.find(c => c.fn(e)); if (c) place.set(e.id, c.k); });
   const tri = (k, L) => k === "dl" ? L.sort((a, b) => deadlineEnCours(a).localeCompare(deadlineEnCours(b))) : L;
   return blocs.map(c => {
     const L = tri(c.k, visibles().filter(e => place.get(e.id) === c.k)), rest = L.length - 4;

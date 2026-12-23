@@ -26,7 +26,7 @@ export async function fiche(id, keepScroll) {
   const peutDeposer = isProd() || (isAuteur() && estMien(e));
   const peutLiens = peutDeposer;
   const V = versionsDe(id), E = envoisDe(id), N = notesDe(id), T = S.tournages.find(t => t.episode_id === id), last = dernierEnvoi(id);
-  const typeDepot = e.etape === "idee" || (e.etape === "pitch" && e.statut_ftv !== "accepte") ? "pitch" : "script";
+  const typeDepot = e.etape === "idee" || (e.etape === "pitch" && e.statut_ftv !== "accepte") || (e.etape === "refuse" && !e.version_courante && !e.lien_gdoc && !V.some(v => v.type === "script")) ? "pitch" : "script";
   const nV = prochaineVersion(e, typeDepot);
   const reals = S.intervenants.filter(i => i.fonction === "realisation"), monteurs = S.intervenants.filter(i => i.fonction === "montage");
 

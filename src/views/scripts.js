@@ -15,13 +15,15 @@ const PAGES = {
   mes: { titre: "Mes scripts", sous: () => "Tes pitchs et scripts.", vues: ["mosaique", "liste"], fn: estMien },
 };
 const NOM_VUE = { colonnes: "Colonnes", liste: "Liste", mosaique: "Mosaïque" };
-const F = { q: "", rd: "", au: "", sk: "id", sd: 1 };
+const F = { q: "", rd: "", au: "", et: "", sk: "id", sd: 1 };
 export const memo = (k, def) => { try { return JSON.parse(localStorage.getItem("splash_" + k)) ?? def; } catch { return def; } };
 export const garder = (k, v) => localStorage.setItem("splash_" + k, JSON.stringify(v));
 
-function fiches(page) {
-  const q = norm(F.q);
+function fiches(page, vue) {
+  const q = norm(F.q), et = vue === "colonnes" ? "" : F.et;  // le filtre par étape double les colonnes : liste et mosaïque seulement
+  const sansRefus = et !== "refuse" && memo("cols_" + page, []).includes("refuse");
   return S.episodes.filter(e => !e.archive && e.etape !== "monte" && PAGES[page].fn(e)
+    && (!et || e.etape === et) && !(sansRefus && e.etape === "refuse")
     && (F.rd === "" || String(e.round_id) === F.rd) && (!F.au || auteursDe(e).some(a => String(a.id) === F.au))
     && (!q || norm(e.titre + " " + (e.logline || "") + " " + e.code).includes(q)));
 }
@@ -70,7 +72,7 @@ export function pageScripts(page) {
   const P = PAGES[page];
   const rendre = el => {
     const vue = memo("vue_" + page, P.vues[0]), cachees = memo("cols_" + page, []);
-    const L = fiches(page);
+    const L = fiches(page, vue), autres = cachees.filter(k => k !== "refuse");
     const AU = S.auteurs.filter(a => S.liens.some(l => l.auteur_id === a.id && P.fn(ep(l.episode_id) || {})));
     const peutCreer = (page === "scripts" && !isFtv()) || page === "mes";
     el.innerHTML = `<header><h1>${P.titre}<small>${P.sous()}</small></h1>
@@ -80,11 +82,14 @@ export function pageScripts(page) {
         <div class="seg" role="group" aria-label="Affichage">${P.vues.map(v => `<button data-vue="${v}" aria-pressed="${v === vue}">${NOM_VUE[v]}</button>`).join("")}</div>
         <select id="fRd" aria-label="Round"><option value="">Tous les rounds</option>${S.rounds.map(r => `<option value="${r.id}"${String(r.id) === F.rd ? " selected" : ""}>${esc(r.nom)}</option>`).join("")}</select>
         ${page === "mes" ? "" : `<select id="fAu" aria-label="Auteur·e"><option value="">Tous les auteur·es</option>${AU.map(a => `<option value="${a.id}"${String(a.id) === F.au ? " selected" : ""}>${esc(a.nom)}</option>`).join("")}</select>`}
-        ${vue === "colonnes" && cachees.length ? `<span class="hint" style="margin:0">Colonnes masquées :</span>${cachees.map(k => `<button class="btn ghost mini" data-show="${k}">+ ${ETAPE[k]}</button>`).join("")}` : ""}
+        ${vue === "colonnes" ? "" : `<select id="fEt" aria-label="Étape"><option value="">Toutes les étapes</option>${ETAPES.map(k => `<option value="${k}"${k === F.et ? " selected" : ""}>${ETAPE[k]}</option>`).join("")}</select>`}
+        <label class="case"><input type="checkbox" id="fRef"${cachees.includes("refuse") ? " checked" : ""}> Masquer les refusés</label>
+        ${vue === "colonnes" && autres.length ? `<span class="hint" style="margin:0">Colonnes masquées :</span>${autres.map(k => `<button class="btn ghost mini" data-show="${k}">+ ${ETAPE[k]}</button>`).join("")}` : ""}
         <span class="count">${L.length} fiche${L.length > 1 ? "s" : ""}</span></div>
       ${vue === "colonnes" ? colonnes(page, L) : vue === "mosaique" ? mosaique(L) : liste(L)}<div style="height:48px"></div>`;
     $("q").oninput = ev => { F.q = ev.target.value; const pos = ev.target.selectionStart; rendre(el); $("q").focus(); $("q").setSelectionRange(pos, pos); };
-    for (const [id, k] of [["fRd", "rd"], ["fAu", "au"]]) if ($(id)) $(id).onchange = ev => { F[k] = ev.target.value; rendre(el); };
+    for (const [id, k] of [["fRd", "rd"], ["fAu", "au"], ["fEt", "et"]]) if ($(id)) $(id).onchange = ev => { F[k] = ev.target.value; rendre(el); };
+    $("fRef").onchange = ev => { garder("cols_" + page, [...memo("cols_" + page, []).filter(k => k !== "refuse"), ...(ev.target.checked ? ["refuse"] : [])]); rendre(el); };
   };
 
   return el => {
